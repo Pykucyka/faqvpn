@@ -1,0 +1,11 @@
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+	request_body {
+		max_size 22MB
+	}
+	reverse_proxy proxima:8080
+}
+
+# Сайты, развёрнутые из админки
+import /srv/sites/*.caddy

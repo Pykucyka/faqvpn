@@ -1,0 +1,24 @@
+"""Настройки из окружения (.env). Всё, что меняется в админке, лежит в БД, а не здесь."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BASE = Path(__file__).resolve().parent.parent
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x}
+# Публичный адрес Mini App (https). Пусто — бот работает через long polling, Mini App недоступен.
+PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
+DATA_DIR = Path(os.getenv("DATA_DIR", BASE / "data"))
+DB_PATH = DATA_DIR / "proxima.sqlite3"
+MEDIA_DIR = DATA_DIR / "media"
+WEBAPP_DIST = Path(os.getenv("WEBAPP_DIST", BASE.parent / "webapp" / "dist"))
+# Демо-режим: любой может открыть админку только на просмотр, секреты скрыты, оплата тестовая.
+DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"
+SECRET = os.getenv("SECRET", "")  # для подписи вебхуков и ключа шифрования
+TZ = os.getenv("TZ_NAME", "Europe/Moscow")
+
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,15 @@
+.env
+*.env
+!.env.example
+data/
+sites/
+backups/
+backend/.venv/
+backend/data/
+__pycache__/
+.pytest_cache/
+webapp/node_modules/
+webapp/dist/
+brand/*.png
+!brand/avatar.png
+!brand/hello.png

@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#000}
+#s{position:relative;width:800px;height:800px;overflow:hidden;background:radial-gradient(70% 70% at 50% 42%,#1d1810 0,#070707 60%,#000 100%)}
+canvas{position:absolute;inset:0}
+#e{position:absolute;left:50%;top:50%;transform-origin:50% 95%;filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+</style></head><body><div id="s"><canvas id="c" width="800" height="800"></canvas><svg id="e" width="420" height="560" viewBox="230 150 380 520" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbeccc"/><stop offset=".55" stop-color="#e2c78f"/><stop offset="1" stop-color="#b8935a"/></linearGradient>
+<linearGradient id="sl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2520"/><stop offset="1" stop-color="#0f0d0b"/></linearGradient></defs>
+<g stroke="#7a5e32" stroke-width="7" stroke-linejoin="round" fill="url(#g)">
+<rect x="284" y="392" width="286" height="196" rx="62"/>
+<rect x="506" y="352" width="64" height="104" rx="32"/>
+<rect x="438" y="330" width="72" height="118" rx="36"/>
+<rect x="286" y="332" width="78" height="120" rx="39"/>
+<rect x="362" y="168" width="78" height="270" rx="39"/>
+<rect x="244" y="452" width="196" height="66" rx="33" transform="rotate(-14 342 485)"/>
+</g>
+<path d="M380 214 q20 -14 42 0" stroke="#fff3d6" stroke-width="6" fill="none" stroke-linecap="round" opacity=".8"/>
+<rect x="318" y="580" width="220" height="90" rx="14" fill="url(#sl)" stroke="#d8c49a" stroke-width="5"/>
+<path d="M318 600 h220" stroke="#d8c49a" stroke-width="3" opacity=".7"/>
+</svg></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),e=document.getElementById('e');
+function ease(t){return 1-Math.pow(1-t,3)}
+function render(t){
+  x.clearRect(0,0,800,800);
+  const CX=400,CY=400,RX=300,RY=110,T=-0.38;
+  const g=x.createRadialGradient(CX,CY,0,CX,CY,330);g.addColorStop(0,'rgba(216,196,154,.28)');g.addColorStop(1,'rgba(216,196,154,0)');x.fillStyle=g;x.fillRect(0,0,800,800);
+  x.lineWidth=3;x.strokeStyle='rgba(216,196,154,.75)';x.beginPath();
+  for(let i=0;i<=200;i++){const a=i/200*6.283,ex=Math.cos(a)*RX,ey=Math.sin(a)*RY;const px=CX+ex*Math.cos(T)-ey*Math.sin(T),py=CY+ex*Math.sin(T)+ey*Math.cos(T);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
+  const a=t*6.283,ex=Math.cos(a)*RX,ey=Math.sin(a)*RY,sx=CX+ex*Math.cos(T)-ey*Math.sin(T),sy=CY+ex*Math.sin(T)+ey*Math.cos(T);
+  const front=Math.sin(a)>0;
+  // палец: «тук-тук» дважды за петлю
+  const ph=(t*2)%1, bump=ph<.25?Math.sin(ph/.25*Math.PI):0;
+  const sc=1+bump*.08, rot=Math.sin(t*6.283)*4;
+  e.style.transform=`translate(-50%,-50%) scale(${sc}) rotate(${rot}deg)`;
+  e.style.zIndex=front?0:2;c.style.zIndex=front?1:0;
+  const sg=x.createRadialGradient(sx,sy,0,sx,sy,48);sg.addColorStop(0,'rgba(255,240,205,1)');sg.addColorStop(1,'rgba(216,196,154,0)');x.fillStyle=sg;x.beginPath();x.arc(sx,sy,48,0,6.283);x.fill();
+  x.fillStyle='#fff7e6';x.beginPath();x.arc(sx,sy,12,0,6.283);x.fill();
+}
+render(0);
+</script></body></html>

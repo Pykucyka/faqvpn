@@ -1,0 +1,198 @@
+import json
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app import bot, core, db, render, scheduler
+from app.main import app
+
+from .conftest import SENT, init_data
+
+
+async def mk(uid=100, start=""):
+    u, _ = await core.upsert_user({"id": uid, "first_name": "Юрич", "username": f"u{uid}"}, start)
+    return u
+
+
+async def test_trial_once():
+    u = await mk()
+    ok, _ = await core.activate_trial(u)
+    assert ok
+    st = await core.sub_state(u["id"])
+    assert st["status"] == "active" and st["days_left"] == 3 and st["is_trial"]
+    u = await db.one("SELECT * FROM users WHERE id=?", u["id"])
+    ok, text = await core.activate_trial(u)
+    assert not ok and "уже был" in text
+
+
+async def test_referral_bonus_days_and_reward():
+    await mk(1)
+    friend = await mk(200, "ref_1")
+    assert friend["ref_by"] == 1
+    await core.activate_trial(friend)
+    assert (await core.sub_state(200))["days_left"] == 6  # 3 + 3 бонус
+    pid = await core.create_payment(200, 500, "demo", "plan", 2)
+    assert await core.apply_paid(pid)
+    assert not await core.apply_paid(pid)  # повторный вебхук — без двойного зачисления
+    assert await db.val("SELECT balance FROM users WHERE id=1") == 100  # 20%
+    st = await core.sub_state(200)
+    assert st["days_left"] == 96 and not st["is_trial"]
+
+
+async def test_self_ref_ignored():
+    u = await mk(300, "ref_300")
+    assert u["ref_by"] is None
+
+
+async def test_promo_kinds():
+    await mk()
+    await db.run("INSERT INTO promos(code,kind,value,uses_left,created_at) VALUES('D7','days',7,5,0),"
+                 "('B100','balance',100,1,0),('P50','percent',50,1,0)")
+    ok, _ = await core.redeem_promo("d7", 100)
+    assert ok and (await core.sub_state(100))["days_left"] == 7
+    ok, _ = await core.redeem_promo("D7", 100)
+    assert not ok  # одному клиенту — один раз
+    await core.redeem_promo("B100", 100)
+    assert await db.val("SELECT balance FROM users WHERE id=100") == 100
+    plan = await db.one("SELECT * FROM plans WHERE id=1")
+    price, promo = await core.price_for(plan, 100, "P50")
+    assert price == 100 and promo["code"] == "P50"
+
+
+async def test_balance_buy():
+    await mk()
+    await db.run("UPDATE users SET balance=150 WHERE id=100")
+    ok, text = await core.buy_with_balance(100, 1)
+    assert not ok and "Не хватает" in text
+    await db.run("UPDATE users SET balance=250 WHERE id=100")
+    ok, _ = await core.buy_with_balance(100, 1)
+    assert ok and await db.val("SELECT balance FROM users WHERE id=100") == 51
+    assert (await core.sub_state(100))["days_left"] == 30
+
+
+async def test_render_visibility_and_vars():
+    u = await mk()
+    view = await render.build("main", u)
+    texts = [b["text"] for row in view["markup"]["inline_keyboard"] for b in row]
+    assert "Попробовать бесплатно" in texts and "Привет, Юрич!" in view["text"]
+    assert view["markup"]["inline_keyboard"][1][0]["web_app"]["url"].startswith("https://px.test/?open=home")
+    await core.activate_trial(await db.one("SELECT * FROM users WHERE id=100"))
+    view = await render.build("main", await db.one("SELECT * FROM users WHERE id=100"))
+    texts = [b["text"] for row in view["markup"]["inline_keyboard"] for b in row]
+    assert "Попробовать бесплатно" not in texts and "Трафик" in view["text"]
+
+
+async def test_start_and_navigation_edits_in_place():
+    msg = {"chat": {"id": 100, "type": "private"}, "from": {"id": 100, "first_name": "Юрич"}, "text": "/start"}
+    await bot.on_message(msg)
+    assert any(m == "sendMessage" or m == "sendAnimation" for m, _ in SENT)
+    SENT.clear()
+    q = {"id": "q", "from": {"id": 100, "first_name": "Юрич"}, "data": "s:help",
+         "message": {"message_id": 5, "chat": {"id": 100}, "text": "x"}}
+    await bot.on_callback(q)
+    assert [m for m, _ in SENT if m == "editMessageText"]
+
+
+async def test_reminders_once():
+    u = await mk()
+    await core.grant(u["id"], 1)
+    await db.run("UPDATE subs SET expire_at=? WHERE user_id=100", db.now() + 3600)
+    await scheduler.reminders()
+    await scheduler.reminders()
+    assert len([1 for m, p in SENT if m == "sendMessage" and p["chat_id"] == 100]) == 1
+
+
+@pytest.fixture
+async def client():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+        yield c
+
+
+async def test_api_me_and_demo_checkout(client):
+    r = await client.get("/api/app/me", headers={"X-Init-Data": init_data(100)})
+    assert r.status_code == 200 and r.json()["user"]["trial_available"]
+    assert r.json()["apps"][0]["id"] == "nya"
+    # в DEMO_MODE тестовая касса включена по умолчанию
+    r = await client.post("/api/app/checkout", headers={"X-Init-Data": init_data(100)},
+                          json={"kind": "plan", "plan_id": 1, "method": "demo"})
+    pid = r.json()["payment_id"]
+    r = await client.post(f"/api/app/pay/{pid}/demo", headers={"X-Init-Data": init_data(100)})
+    assert r.status_code == 200
+    assert (await core.sub_state(100))["days_left"] == 30
+
+
+async def test_api_rejects_bad_init_data(client):
+    r = await client.get("/api/app/me", headers={"X-Init-Data": "user=%7B%22id%22%3A1%7D&hash=bad"})
+    assert r.status_code == 401
+
+
+async def test_admin_demo_readonly(client):
+    r = await client.get("/api/admin/dashboard", headers={"X-Init-Data": init_data(555)})
+    assert r.status_code == 200 and r.json()["readonly"]
+    r = await client.put("/api/admin/settings", headers={"X-Init-Data": init_data(555)}, json={"brand": "x"})
+    assert r.status_code == 403
+    r = await client.put("/api/admin/settings", headers={"X-Init-Data": init_data(1)}, json={"brand": "Нова"})
+    assert r.status_code == 200 and r.json()["brand"] == "Нова"
+
+
+async def test_admin_screen_save_validates(client):
+    h = {"X-Init-Data": init_data(1)}
+    bad = {"title": "X", "text": "t", "buttons": [[{"text": "К", "action": "screen", "value": "nope"}]]}
+    assert (await client.put("/api/admin/screens/promo", headers=h, json=bad)).status_code == 400
+    good = {"title": "Акция", "text": "Скидка {name}", "buttons": [[{"text": "Назад", "action": "screen",
+                                                                      "value": "main"}]]}
+    assert (await client.put("/api/admin/screens/promo", headers=h, json=good)).status_code == 200
+    rows = (await client.get("/api/admin/screens", headers=h)).json()["items"]
+    assert any(r["key"] == "promo" for r in rows)
+
+
+async def test_panel_secrets_masked(client):
+    h = {"X-Init-Data": init_data(1)}
+    await client.post("/api/admin/panels", headers=h, json={"kind": "remnawave", "name": "RW", "url": "https://p",
+                                                           "creds": {"token": "secret-token-123"}})
+    items = (await client.get("/api/admin/panels", headers=h)).json()["items"]
+    rw = [i for i in items if i["kind"] == "remnawave"][0]
+    assert "secret-token-123" not in json.dumps(rw)
+    await client.put(f"/api/admin/panels/{rw['id']}", headers=h, json={**rw, "creds": rw["creds"]})
+    row = await db.one("SELECT creds FROM panels WHERE id=?", rw["id"])
+    assert json.loads(row["creds"])["token"] == "secret-token-123"
+
+
+async def test_demo_guest_sees_masked_data_and_can_preview(client):
+    await mk(4242)
+    g = {"X-Init-Data": init_data(555)}
+    items = (await client.get("/api/admin/users", headers=g)).json()["items"]
+    assert items and all(i["id"] == 0 and i["username"] is None and "•••" in i["first_name"] for i in items)
+    assert (await client.get("/api/admin/users/4242", headers=g)).status_code == 403
+    assert (await client.get("/api/admin/users?q=4242", headers=g)).json()["items"] == []
+    await mk(555)
+    assert (await client.post("/api/admin/screens/main/preview", headers=g)).status_code == 200
+    assert (await client.post("/api/admin/screens/main/media", headers=g)).status_code == 403
+
+
+async def test_promo_parallel_claim_once():
+    import asyncio
+    await mk()
+    await db.run("INSERT INTO promos(code,kind,value,uses_left,created_at) VALUES('ONE','balance',100,1,0)")
+    res = await asyncio.gather(*[core.redeem_promo("ONE", 100) for _ in range(5)])
+    assert sum(ok for ok, _ in res) == 1
+    assert await db.val("SELECT balance FROM users WHERE id=100") == 100
+
+
+async def test_trial_parallel_once():
+    import asyncio
+    u = await mk()
+    res = await asyncio.gather(*[core.activate_trial(u) for _ in range(4)])
+    assert sum(ok for ok, _ in res) == 1
+    assert await db.val("SELECT COUNT(*) FROM subs WHERE user_id=100") == 1
+
+
+async def test_percent_promo_reserved_and_released_on_failed_balance_buy():
+    await mk()
+    await db.run("INSERT INTO promos(code,kind,value,uses_left,created_at) VALUES('HALF','percent',50,1,0)")
+    ok, _ = await core.buy_with_balance(100, 1, "HALF")   # баланса нет
+    assert not ok and await db.val("SELECT uses_left FROM promos WHERE code='HALF'") == 1
+    await db.run("UPDATE users SET balance=100 WHERE id=100")
+    ok, _ = await core.buy_with_balance(100, 1, "HALF")
+    assert ok and await db.val("SELECT uses_left FROM promos WHERE code='HALF'") == 0
+    assert await db.val("SELECT balance FROM users WHERE id=100") == 0

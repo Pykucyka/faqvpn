@@ -1,0 +1,28 @@
+services:
+  proxima:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+      - ./sites:/sites
+    expose: ["8080"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # --watch: сайты из админки («Сайт в два клика») подхватываются без перезапуска
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --watch
+    ports: ["80:80", "443:443"]
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/srv/sites
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [proxima]
+
+volumes:
+  caddy_data:
+  caddy_config:
