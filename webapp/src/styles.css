@@ -1,28 +1,47 @@
-/* Кабинет в стиле VPNya: нативный вид Telegram, светлая и тёмная тема по Telegram, Montserrat, без украшений.
-   Темы отличаются только акцентом: Лайм (по умолчанию), Небо, Графит. */
-@font-face { font-family: "Montserrat"; src: url("/montserrat-vf-cyrillic.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
-@font-face { font-family: "Montserrat"; src: url("/montserrat-vf-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212; }
+/* FAQ VPN — PLUSH / SOFT-CRAFT TACTILE. Тёплый эспрессо, матовый мох, сжатый гротеск, дозированный ворс. */
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 
 :root {
-  --bg: #1b1b1b; --card: #262626; --card-2: #303030; --line: rgba(255,255,255,.06); --line-2: rgba(255,255,255,.12);
-  --text: #fff; --text-2: #a3a3a3; --accent: #d6f35a; --on-accent: #141414; --mark: var(--accent);
-  --ok: #d6f35a; --warn: #ffb547; --bad: #ff6b5e; --r: 20px; --r-sm: 12px;
-  --ease: cubic-bezier(.2,.8,.2,1);
+  /* Тёплый графит/эспрессо */
+  --bg: #141311; --bg-2: #100f0d;
+  --card: #1e1c18; --card-2: #272420; --line: rgba(242,236,225,.07); --line-2: rgba(242,236,225,.14);
+  --text: #f5f1e8; --text-2: #a39c8d;
+  /* Матовый плюшевый мох вместо неона */
+  --accent: #b8d46a; --accent-2: #9cbb52; --accent-deep: #71863a; --on-accent: #1a1d10;
+  --cream: #f2ece1; --terra: #e58d6b; --sage: #a8c08a;
+  --mark: var(--accent);
+  --ok: #a8c08a; --warn: #e5b86b; --bad: #e07a5f;
+  --r: 22px; --r-sm: 14px;
+  --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
+  --font: "Manrope Variable", system-ui, sans-serif;
+  --display: "Space Grotesk Variable", "Manrope Variable", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Плюшевая тень: мягкая глубина + нижний бортик + внутренний блик */
+  --plush: 0 1px 1px rgba(0,0,0,.3), 0 14px 30px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(242,236,225,.05);
+  --lip: 0 3px 0 rgba(0,0,0,.35);
   color-scheme: dark;
 }
 :root.light {
-  --bg: #ffffff; --card: #ececec; --card-2: #e2e2e2; --line: rgba(0,0,0,.05); --line-2: rgba(0,0,0,.1);
-  --text: #141414; --text-2: #636363; --mark: #141414; --ok: #4d6b00; --warn: #a85400; --bad: #c62a1d;
+  --bg: #f1ece3; --bg-2: #e9e3d8; --card: #fbf8f2; --card-2: #f0ebe1; --line: rgba(20,19,17,.07); --line-2: rgba(20,19,17,.13);
+  --text: #231f1a; --text-2: #6b6456; --cream: #231f1a; --mark: #5a6b30;
+  --accent: #9cbb52; --accent-2: #8aa943; --on-accent: #1a1d10; --ok: #5a6b30; --warn: #a8701f; --bad: #c0492f;
+  --plush: 0 1px 2px rgba(60,50,30,.08), 0 16px 34px -24px rgba(60,50,30,.3), inset 0 1px 0 rgba(255,255,255,.6);
   color-scheme: light;
 }
-[data-theme="sky"] { --accent: #4c8dff; --on-accent: #fff; --ok: #6fb1ff; }
-:root.light[data-theme="sky"] { --ok: #1f63d6; --mark: #1f63d6; }
-[data-theme="graphite"] { --accent: #f2f2f2; --on-accent: #141414; --ok: #e0e0e0; }
-:root.light[data-theme="graphite"] { --accent: #141414; --on-accent: #fff; --ok: #141414; }
+/* Тема «Небо» — приглушённый деним вместо кислоты */
+[data-theme="sky"] { --accent: #7fa8d9; --accent-2: #6b93c4; --accent-deep: #45628a; --on-accent: #0f1620; --ok: #8fb4dd; }
+:root.light[data-theme="sky"] { --accent: #4f78ad; --accent-2: #456a9b; --mark: #34527e; --ok: #34527e; }
+/* Тема «Графит» — тёплый камень */
+[data-theme="graphite"] { --accent: #d8cfc0; --accent-2: #c3b8a6; --accent-deep: #8d8372; --on-accent: #1a1713; --ok: #cfc6b6; }
+:root.light[data-theme="graphite"] { --accent: #4a443b; --accent-2: #3d382f; --mark: #4a443b; --ok: #4a443b; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); }
-body { font: 15px/1.5 "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+body { font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; min-height: 100vh;
+  background-image: radial-gradient(120% 80% at 50% -10%, #1b1915 0, var(--bg) 60%); }
+:root.light body { background-image: radial-gradient(120% 80% at 50% -10%, #fbf8f2 0, var(--bg) 60%); }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
@@ -621,3 +640,78 @@ button.item:active { transform: scale(.99); }
 
 /* Главная карточка подписки — тёплое внутреннее свечение акцента */
 .hero.live { background: radial-gradient(130% 120% at 100% 0, color-mix(in srgb, var(--accent) 10%, var(--card)) 0, var(--card) 55%); }
+
+/* ===================== PLUSH / SOFT-CRAFT: фактура, ворс, тактильность (0.16) ===================== */
+/* Зерно на фонах карточек — очень тонкое, не на тексте */
+:root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E"); }
+
+/* Сжатый гротеск для всех крупных цифр и заголовков */
+.sub-days b, .banner-v, .rev-big, .kpi b, .mcard b, .live, .plan .price, .trial-title, .page-title, .h1,
+.friends-hero b, .balance-card b, .version-card .ver, .big, .facts b, .stats3 b, .ver, .offer-badge b, .trend {
+  font-family: var(--display); letter-spacing: -.03em; font-weight: 700; }
+.sub-days b, .rev-big, .banner-v, .friends-hero b, .balance-card b { font-weight: 700; letter-spacing: -.045em; }
+.cream { color: var(--cream); }
+
+/* Матовая замшевая карточка: тёплый градиент + зерно + внутренний блик + нижний бортик */
+.card, .rev-hero, .version-card, .group, .banner, .tile, .kpi, .mcard, .live, .plan, .method, .stats3 .card {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--card) 100%, #fff 2%), var(--card)), var(--grain);
+  background-blend-mode: normal, soft-light; background-size: cover, 160px;
+  box-shadow: var(--plush); border: 1px solid var(--line);
+}
+
+/* Тактильная кнопка с нижним бортиком и прожатием */
+.btn { font-weight: 700; box-shadow: var(--lip), inset 0 1px 0 rgba(255,255,255,.06); }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+.btn.primary { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: var(--on-accent);
+  box-shadow: 0 4px 0 var(--accent-deep), 0 10px 22px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.3); }
+.btn.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--accent-deep); }
+.btn.ghost, .btn.small.ghost { background: var(--card-2); box-shadow: var(--lip), inset 0 1px 0 rgba(255,255,255,.05); }
+
+/* Ворсистая кромка — ТОЛЬКО на акцентных CTA, бейдже «Активна», купоне */
+.furry { position: relative; isolation: isolate; }
+.furry::before { content: ""; position: absolute; inset: -4px; border-radius: inherit; z-index: -1;
+  background: var(--accent); filter: url(#fur); opacity: .9; }
+@media (prefers-reduced-motion: reduce) { .furry::before { filter: none; } }
+
+/* Чистая матовая замша для текстовых зон, инпутов, навигации — без зерна/ворса */
+.input, textarea.input, .nav, .tabbar, .seg, .code { background-image: none; }
+.input { background: var(--card-2); }
+.code { font-family: var(--mono); }
+
+/* ===== PLUSH: купон, кошелёк, серверы, тарифы ===== */
+/* Отрывной билет-купон (скидка на главной) — спокойнее CTA, с перфорацией и ворсистым корешком */
+.ticket { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; padding: 16px 18px 16px 14px;
+  border-radius: 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--terra) 18%, var(--card)), var(--card)), var(--grain);
+  background-blend-mode: normal, soft-light; background-size: cover, 160px; border: 1px solid color-mix(in srgb, var(--terra) 30%, var(--line)); box-shadow: var(--plush); position: relative; overflow: hidden; }
+.ticket-stub { width: 8px; align-self: stretch; border-radius: 6px; background: var(--terra); flex: none; }
+.ticket-stub.furry::before { background: var(--terra); }
+.ticket .tx { flex: 1; } .ticket .tx b { display: block; font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: -.02em; }
+.ticket .tx small { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.ticket-go { flex: none; font-weight: 700; font-size: 14px; color: var(--terra); }
+.ticket::after { content: ""; position: absolute; right: 72px; top: -7px; bottom: -7px; width: 14px;
+  background: radial-gradient(circle at 50% 7px, transparent 6px, transparent 6px); border-left: 2px dashed var(--line-2); opacity: .5; }
+
+/* Кошелёк-hero */
+.wallet { padding: 6px 6px 8px; border-radius: 26px; background-image: linear-gradient(180deg, color-mix(in srgb, var(--card) 100%, #fff 2%), var(--card)), var(--grain); background-blend-mode: normal, soft-light; background-size: cover, 160px; box-shadow: var(--plush); border: 1px solid var(--line); }
+.wallet-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.wallet-cell { display: grid; gap: 8px; padding: 16px; justify-items: start; }
+.wallet-l { font-size: 13px; color: var(--text-2); }
+.wallet-v { font-family: var(--display); font-weight: 700; font-size: 34px; letter-spacing: -.04em; line-height: 1; color: var(--cream); }
+.wallet-v i { font-style: normal; font-size: 15px; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
+.wallet-div { width: 1px; align-self: stretch; margin: 14px 0; background: var(--line-2); }
+
+/* Серверы — тактильные чипы с флагом, пингом и точкой */
+.srv { gap: 8px; padding: 0 14px; height: 40px; border: 1px solid var(--line); box-shadow: var(--lip); }
+.srv .ping { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+.srv.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+
+/* Тарифы: выделенный плюшевый билет + компактные строки */
+.plan.best { background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, var(--card)), var(--card)), var(--grain); background-blend-mode: normal, soft-light; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); padding: 18px; }
+.plan.best .price { color: var(--cream); }
+
+/* Бейдж «Активна» с ворсом — сплошной мох, тёмный текст, читаемо */
+.pill.ok.furry { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.pill.furry::before { opacity: .75; inset: -3px; }
+/* Ворс не должен глушить текст: содержимое поверх */
+.furry > * { position: relative; z-index: 1; }
+.btn.furry { z-index: 0; }

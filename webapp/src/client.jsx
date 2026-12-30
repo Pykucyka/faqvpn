@@ -84,14 +84,14 @@ function Home({ me, reload, go, setSheet }) {
         <section class={`card hero rise${active ? " live" : ""}`}>
           <div class="sub-top">
             <span class="sub-name">{sub.plan || "Подписка"}</span>
-            {pill && <span class={`pill ${pill[0]}`}>{pill[1]}</span>}
+            {pill && <span class={`pill ${pill[0]}${active ? " furry" : ""}`}>{pill[1]}</span>}
           </div>
           <div class="sub-days"><b>{active ? left : 0}</b><span>{plural(active ? left : 0, "день", "дня", "дней")}</span></div>
           <div class="period" aria-hidden="true"><i style={{ width: `${frac * 100}%` }} /></div>
           <p class="sub-date">{active ? `Действует до ${sub.expire_date}` : `Отключена ${sub.expire_date}. Продли — и всё снова заработает.`}</p>
           {active && sub.limit > 0 && <p class="fine">Трафик: {gb(sub.used)} из {gb(sub.limit)}</p>}
           <div class="sub-actions">
-            {active ? <button class="btn primary big" onClick={() => go("connect")}><Icon name="bolt" size={20} cls="" />Подключить</button>
+            {active ? <button class="btn primary big furry" onClick={() => go("connect")}><Icon name="bolt" size={20} cls="" />Подключить</button>
               : <button class="btn primary big" onClick={() => go("plans")}>Продлить подписку</button>}
           </div>
           {active && (
@@ -133,9 +133,10 @@ function Home({ me, reload, go, setSheet }) {
       )}
 
       {s.home_banner?.enabled && s.home_banner.title && (
-        <button class="promo-card rise" onClick={() => go(s.home_banner.action || "plans")}>
+        <button class="ticket rise" onClick={() => go(s.home_banner.action || "plans")}>
+          <span class="ticket-stub furry" aria-hidden="true" />
           <span class="tx"><b>{s.home_banner.title}</b>{s.home_banner.text && <small>{s.home_banner.text}</small>}</span>
-          <span class="promo-btn">{s.home_banner.button || "Смотреть"}</span>
+          <span class="ticket-go">{s.home_banner.button || "Смотреть"}</span>
         </button>
       )}
 
@@ -193,21 +194,22 @@ function Profile({ me, go }) {
         <div class="tx"><b>{me.user.name || "Профиль"}</b><small>{me.user.username ? `@${me.user.username}` : `ID ${me.user.id}`}</small></div>
       </header>
 
-      {/* Два больших баннера: баланс и подписка */}
-      <div class="banners">
-        <button class="banner accent" onClick={() => go("topup")}>
-          <span class="banner-ic"><Icon name="wallet" size={22} cls="" /></span>
-          <span class="banner-v">{money(me.user.balance, s.currency)}</span>
-          <span class="banner-l">Баланс</span>
-          <span class="banner-cta">Пополнить</span>
-        </button>
-        <button class="banner" onClick={() => go(active ? "connect" : "plans")}>
-          <span class="banner-ic"><Icon name="bolt" size={22} cls="" /></span>
-          <span class="banner-v">{active ? sub.days_left : "—"}{active && <i>{plural(sub.days_left, "день", "дня", "дней")}</i>}</span>
-          <span class="banner-l">{active ? "Подписка" : "Нет подписки"}</span>
-          <span class="banner-cta">{active ? "Подключить" : "Выбрать тариф"}</span>
-        </button>
-      </div>
+      {/* Кошелёк: баланс и подписка в одной крупной карте */}
+      <section class="wallet">
+        <div class="wallet-row">
+          <div class="wallet-cell">
+            <span class="wallet-l">Баланс</span>
+            <b class="wallet-v">{money(me.user.balance, s.currency)}</b>
+            <button class="btn small ghost" onClick={() => go("topup")}>Пополнить</button>
+          </div>
+          <div class="wallet-div" aria-hidden="true" />
+          <div class="wallet-cell">
+            <span class="wallet-l">{active ? "Подписка" : "Нет подписки"}</span>
+            <b class="wallet-v">{active ? sub.days_left : "—"}<i>{active ? " " + plural(sub.days_left, "день", "дня", "дней") : ""}</i></b>
+            <button class="btn small primary furry" onClick={() => go(active ? "connect" : "plans")}>{active ? "Подключить" : "Тариф"}</button>
+          </div>
+        </div>
+      </section>
 
       {/* Плитки действий в две колонки */}
       <div class="tiles">
@@ -473,8 +475,9 @@ function Plans({ me, reload, done, page }) {
       <div class="plans">
         {plans.map((p) => {
           const save = base && p.days > base.days ? Math.round((base.price / base.days) * p.days - p.price) : 0;
+          const best = p.days === Math.max(...plans.map((x) => x.days));
           return (
-            <button key={p.id} class={`plan${p.id === pid ? " on" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
+            <button key={p.id} class={`plan${p.id === pid ? " on" : ""}${best ? " best" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
               <b>{p.name}{p.badge && <span class="badge">{p.badge}</span>}</b>
               <small>{p.days > 31 ? `${money(perMonth(p), cur)} в месяц` : `${p.traffic_gb ? `${p.traffic_gb} ГБ` : "Безлимит"}`} · до {p.devices} {plural(p.devices, "устройства", "устройств", "устройств")}</small>
               <span class="price">{percent ? <><s>{money(p.price, cur)}</s>{money(disc(p.price), cur)}</> : money(p.price, cur)}
