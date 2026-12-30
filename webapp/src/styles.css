@@ -13,7 +13,7 @@
   --line: rgba(244,236,216,.14); --line-2: rgba(244,236,216,.26);
   --text: #f3ecd6; --text-2: #b6abdf;          /* светлый текст на тёмном фоне */
   --accent: #ef6c2a; --accent-2: #db5e1f; --accent-deep: #11112c; --on-accent: #1f1206;  /* оранжевый CTA */
-  --teal: #3bb6a3; --mint: #7fd6c2; --purple: #4c3d8f; --red: #e24a3c;
+  --teal: #3bb6a3; --teal-ink: #16796b; --mint: #7fd6c2; --purple: #4c3d8f; --red: #e24a3c;
   --cream: #f6edd6; --terra: #ef6c2a; --sage: #3bb6a3;
   --mark: #c3561a;
   --ok: #3bb6a3; --warn: #e6a62e; --bad: #e24a3c;
@@ -782,11 +782,12 @@ button.item:active { transform: scale(.99); }
 
 /* ===================== RETRO WEB 90s: окна, бевели, пиксель (0.19) ===================== */
 /* Пиксельный шрифт — на дисплейных заголовках, цифрах, кнопках, навигации; тексты остаются Manrope */
-.page-title, .h1, .trial-title, .sub-days b, .sub-days span, .wallet-v, .balance-card b, .rev-big, .kpi b, .mcard b,
-.live, .plan .price, .friends-hero b, .stats3 b, .ver, .version-card .ver, .big, .facts b, .brand, .brandmark,
-.btn, .seg button, .chip, .pill, .nav button, .tabbar button, .step::before, .banner-v, .offer-badge b, .ticket .tx b, .sub-name {
+/* Пиксель — только крупные цифры, заголовки экранов и главные кнопки. Мелкий текст — чёткий Manrope. */
+.sub-days b, .wallet-v, .balance-card b, .rev-big, .friends-hero b, .big, .kpi b, .stats3 b,
+.page-title, .h1, .trial-title, .plan .price, .banner-v, .step::before, .btn.big, .brandmark {
   font-family: var(--display); letter-spacing: 0; }
 .sub-days b, .wallet-v, .balance-card b, .friends-hero b, .rev-big { font-weight: 700; }
+.sub-days span, .sub-name, .btn, .seg button, .chip, .pill, .nav button, .tabbar button { font-family: var(--font) !important; }
 .page-title, .h1, .trial-title { font-weight: 600; letter-spacing: .01em; }
 
 /* Карточки как ретро-окна: плоский фон, бевель-рамка, жёсткая тень, пиксельные углы */
@@ -925,3 +926,36 @@ button.item:active { transform: scale(.99); }
 .grab { background: rgba(40,33,80,.3); }
 .app-chip { background: var(--card-2); color: var(--ink); border: 2px solid var(--frame); }
 .method-tx small, .plan small, .fine, .muted, .hint { color: var(--ink-2); }
+
+/* ===================== ЧИТАЕМОСТЬ + ПРЕМИУМ (0.21) ===================== */
+/* Бирюзовые акценты на кремовом (выгода/Выгодно/-16%/бейджи тарифов) — тёмная бирюза для контраста */
+.badge, .plan .price em, .plan-badge { color: var(--teal-ink); font-weight: 700; }
+.tag.ok { color: #0e3d36; background: color-mix(in srgb, var(--mint) 55%, transparent); }
+/* Полоса срока — чуть толще и ярче */
+.period { height: 10px; } .period i { box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+/* Крупные цифры — чернее и чётче на кремовом */
+.sub-days b, .wallet-v, .balance-card b { color: #1b1540; text-shadow: none; }
+.sub-days b { font-size: clamp(52px, 17vw, 66px); line-height: .9; }
+/* Заголовки экранов на тёмном фоне — светлые и крупные, чёткие */
+.page-title, .h1 { color: var(--text); font-size: clamp(26px, 7.5vw, 32px); }
+/* Приветствие — контрастнее */
+.hello .tx small { color: #c7bde8; } .hello .tx b { color: var(--text); }
+/* Муть внутри кремовых окон — достаточно тёмная (переопределяем ink-2 на более тёмный) */
+.card, .group, .wallet, .ticket, .plan, .method, .banner, .tile, .kpi, .mcard, .live, .rev-hero, .friends-hero, .sheet { --text-2: #5a5287; }
+/* Подписи в карточках профиля (Устройства «до 3», История «оплаты») — читаемые */
+.tile small, .item .tx small, .wallet-l, .sub-date, .fine, .hint, .muted, .plan small, .method-note, .method-tx small { color: #5a5287; }
+/* Строка «Действует до» и «1 месяц» — Manrope, средний вес, тёмная */
+.sub-date { font-weight: 600; } .hero .sub-name { color: #fff3e4; font-weight: 700; letter-spacing: .02em; }
+/* Пиксельные цифры-цена в тарифах — тёмные, старая цена зачёркнута серым */
+.plan .price { color: #1b1540; } .plan .price s { color: #8a82ad; }
+/* Кнопки: более премиальная подача — чуть выше, мягче углы внутри ретро */
+.btn.big { min-height: 56px; font-size: 17px; }
+.btn.primary { background: linear-gradient(180deg, #f4813c, var(--accent-2)); }
+/* Иконки действий в кремовых окнах — оранжевые, ровные */
+.tile .ic, .item .ic { color: var(--accent); }
+/* Нижняя навигация — подписи чёткие */
+.tabbar button, .nav button { font-weight: 600; font-size: 11px; }
+
+/* «выгода» и старая цена — чётким шрифтом, пиксель только у самой цены */
+.plan .price em, .plan .price s { font-family: var(--font); letter-spacing: 0; }
+.plan .price em { color: var(--teal-ink); font-weight: 700; font-size: 12px; }
