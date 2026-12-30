@@ -52,5 +52,9 @@ async def yookassa(request: Request):
     if real.get("status") == "succeeded" and real.get("paid"):
         await core.apply_paid(pay["id"], pay["ext_id"])
     elif real.get("status") == "canceled":
-        await db.run("UPDATE payments SET status='failed' WHERE id=? AND status='pending'", pay["id"])
+        db_ = await db.conn()
+        cur = await db_.execute("UPDATE payments SET status='failed' WHERE id=? AND status='pending'", (pay["id"],))
+        await db_.commit()
+        if cur.rowcount == 1 and pay["promo"]:
+            await core.release_promo(pay["promo"], pay["user_id"])
     return {"ok": True}

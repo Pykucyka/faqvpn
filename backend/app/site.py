@@ -159,7 +159,10 @@ async def deploy_remote(p: dict) -> None:
     if not await _dns_ok(domain, host):
         await _log(f"⚠️ Домен {domain} пока не указывает на {host}. Сайт выложу, а HTTPS включится, "
                    f"когда A-запись обновится.")
-    kw = {"username": p["user"] or "root", "port": p["port"] or 22, "known_hosts": None, "connect_timeout": 20}
+    # Ключ сервера запоминаем при первом развёртывании и дальше требуем совпадения (защита от подмены сервера).
+    pinned = (await db.kv_get("site_hostkeys", {})).get(f"{host}:{p['port'] or 22}")
+    known = ([asyncssh.import_public_key(pinned)], [], []) if pinned else None
+    kw = {"username": p["user"] or "root", "port": p["port"] or 22, "known_hosts": known, "connect_timeout": 20}
     if p.get("key"):
         kw["client_keys"] = [asyncssh.import_private_key(p["key"])]
     else:
@@ -169,7 +172,12 @@ async def deploy_remote(p: dict) -> None:
     # чтобы владелец мог сверить его с панелью хостера.
     async with asyncssh.connect(host, **kw) as conn:
         key = conn.get_server_host_key()
-        await _log(f"Ключ сервера: {key.get_fingerprint('sha256') if key else 'неизвестен'}")
+        await _log(f"Ключ сервера: {key.get_fingerprint('sha256') if key else 'неизвестен'}"
+                   f"{' (совпал с запомненным)' if pinned else ' — запомнил, при следующих выкладках сверю'}")
+        if key and not pinned:
+            keys = await db.kv_get("site_hostkeys", {})
+            keys[f"{host}:{p['port'] or 22}"] = key.export_public_key().decode()
+            await db.kv_set("site_hostkeys", keys)
         await _log("Ставлю Caddy (если его нет)…")
         r = await conn.run(INSTALL_CADDY, check=False)
         if "caddy-ok" not in (r.stdout or ""):

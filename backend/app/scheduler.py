@@ -98,6 +98,17 @@ async def broadcasts() -> None:
     await db.run("UPDATE broadcasts SET status='done' WHERE id=?", bc["id"])
 
 
+async def expire_payments() -> None:
+    """Счета, не оплаченные за сутки, закрываем и возвращаем занятые ими промокоды."""
+    rows = await db.all("SELECT id, user_id, promo FROM payments WHERE status='pending' AND created_at<?", db.now() - 86400)
+    for p in rows:
+        db_ = await db.conn()
+        cur = await db_.execute("UPDATE payments SET status='failed' WHERE id=? AND status='pending'", (p["id"],))
+        await db_.commit()
+        if cur.rowcount == 1 and p["promo"]:
+            await core.release_promo(p["promo"], p["user_id"])
+
+
 async def loop() -> None:
     tick = 0
     while True:
@@ -105,6 +116,7 @@ async def loop() -> None:
             await broadcasts()
             if tick % 10 == 0:
                 await reminders()
+                await expire_payments()
         except Exception:
             log.exception("scheduler")
         tick += 1

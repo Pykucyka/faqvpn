@@ -351,7 +351,7 @@ async def promo_add(body: PromoIn, a: dict = Depends(admin)):
         raise HTTPException(400, "Тип: дни, скидка или баланс; значение больше нуля")
     if body.kind == "percent" and body.value > 95:
         raise HTTPException(400, "Скидка не больше 95%")
-    code = (body.code.strip().upper() or secrets.token_hex(3).upper())[:32]
+    code = (body.code.strip().upper() or secrets.token_hex(5).upper())[:32]
     if not re.fullmatch(r"[A-Z0-9_-]+", code):
         raise HTTPException(400, "Код: латиница, цифры, - и _")
     exp = db.now() + body.days_valid * DAY if body.days_valid else None
@@ -461,7 +461,9 @@ async def payments_list(status: str = "paid", a: dict = Depends(admin)):
         items = [{**p, "username": None, "first_name": mask_name(p["first_name"]), "user_id": mask_id(p["user_id"]),
                   "ext_id": None, "promo": None} for p in items]
     return {"items": items,
-            "methods": payments.METHODS, "conf": payments.mask(await payments.conf())}
+            "methods": payments.METHODS,
+            "conf": {m: {"enabled": bool(v.get("enabled"))} for m, v in (await payments.conf()).items()}
+            if a["readonly"] else payments.mask(await payments.conf())}
 
 
 @router.put("/payments/conf")

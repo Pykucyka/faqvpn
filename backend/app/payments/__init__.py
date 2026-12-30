@@ -92,5 +92,5 @@ def mask(c: dict) -> dict:
     for m in out.values():
         for k in ("token", "secret"):
             if m.get(k):
-                m[k] = m[k][:4] + "•" * 8
+                m[k] = "•" * 8
     return out
