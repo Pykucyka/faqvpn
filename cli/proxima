@@ -32,6 +32,10 @@ EOF
 spin() { # spin "текст" команда...
   local msg="$1"; shift
   local log; log=$(mktemp)
+  if [ ! -t 1 ]; then # не терминал (бот, cron, лог) — без анимации
+    if "$@" >"$log" 2>&1; then printf ' ✓ %s\n' "$msg"; rm -f "$log"; return 0; fi
+    printf ' ✗ %s\n' "$msg"; tail -20 "$log" | sed 's/^/   /'; rm -f "$log"; return 1
+  fi
   ( "$@" >"$log" 2>&1 ) & local pid=$!
   local f='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
   while kill -0 $pid 2>/dev/null; do printf '\r %s%s%s %s' "$C" "${f:i++%10:1}" "$N" "$msg"; sleep 0.1; done
