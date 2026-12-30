@@ -100,7 +100,10 @@ async def setup_topics() -> str:
         return f"Остановился с ошибкой: {e.desc}. Проверь права бота (управление темами, закрепление) и что темы включены."
     comm["topics"] = topics
     await settings.update({"community": comm})
-    return ("Готово, созданы топики: " + ", ".join(made)) if made else "Все топики уже есть."
+    from . import announce  # здесь, чтобы не было кругового импорта
+    news = await announce.publish()
+    tail = " Текущий релиз опубликован в «Новостях»." if news.startswith("Опубликовано") else ""
+    return (("Готово, созданы топики: " + ", ".join(made)) if made else "Все топики уже есть.") + tail
 
 
 async def post_news(text_html: str, media: str = "") -> str:
