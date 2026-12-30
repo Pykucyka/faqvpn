@@ -294,3 +294,74 @@ async def test_release_digest_and_auto_announce(monkeypatch):
     monkeypatch.setattr(announce, "__version__", "0.1.0")
     await announce.auto()  # 0.1.0 уже опубликован — ничего не шлём
     assert not [1 for m, p in SENT if m == "sendMessage" and p.get("message_thread_id") == 5]
+
+
+@pytest.fixture
+def lic_keys(monkeypatch, tmp_path):
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from app import license
+    k = Ed25519PrivateKey.generate()
+    pem = tmp_path / "k.pem"
+    pem.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    monkeypatch.setenv("LICENSE_PRIVATE_KEY_FILE", str(pem))
+    monkeypatch.setattr(license, "PUBLIC_KEY", base64.b64encode(k.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode())
+    return license
+
+
+async def test_license_server_binds_and_signs(lic_keys):
+    lic = await lic_keys.issue(42, "year")
+    t = await lic_keys.answer({"key": lic["key"], "bot_id": 1001, "bot_username": "a_bot"})
+    d = lic_keys.verify(t)
+    assert d["valid"] and d["plan"] == "year" and d["bot_id"] == 1001
+    t2 = lic_keys.verify(await lic_keys.answer({"key": lic["key"], "bot_id": 2002}))
+    assert not t2["valid"] and "другому боту" in t2["reason"]
+    t["data"]["plan"] = "lifetime"   # подмена ответа ломает подпись
+    assert lic_keys.verify(t) is None
+    again = await lic_keys.issue(42, "month")   # повторная покупка продлевает тот же ключ
+    assert again["key"] == lic["key"] and again["expires_at"] > lic["expires_at"]
+
+
+async def test_client_status_free_limit_and_grace(lic_keys, monkeypatch):
+    lic = await lic_keys.issue(7, "month")
+    await db.kv_set("license_key", lic["key"])
+    await db.kv_set("license_token", await lic_keys.answer({"key": lic["key"], "bot_id": 9}))
+    st = await lic_keys.status()
+    assert st["valid"] and st["plan"] == "month"
+    tok = await db.kv_get("license_token")
+    tok["data"]["valid_until"] = db.now() - 1   # сервер давно не отвечал — грейс закончился
+    await db.kv_set("license_token", tok)
+    assert (await lic_keys.status())["plan"] == "free"
+    monkeypatch.setattr(lic_keys, "FREE_LIMIT", 1)
+    u = await mk(500)
+    await core.grant(u["id"], 10)
+    newbie = await mk(501)
+    ok, text = await core.activate_trial(newbie)
+    assert not ok and "не принимаем" in text
+    await core.grant(500, 5)   # старый клиент продлевается без ограничений
+    assert (await core.sub_state(500))["days_left"] == 15
+
+
+async def test_license_checkout_rules(lic_keys, monkeypatch, client):
+    h = {"X-Init-Data": init_data(300)}
+    r = await client.post("/api/app/checkout", headers=h, json={"kind": "license", "license_plan": "year", "method": "demo"})
+    assert r.status_code == 404   # не сервер лицензий
+    monkeypatch.setattr(lic_keys, "SERVER", True)
+    r = await client.post("/api/app/checkout", headers=h, json={"kind": "license", "license_plan": "year", "method": "demo"})
+    assert r.status_code == 400   # тестовой кассой лицензию не купить
+    pid = await core.create_payment(300, 11900, "stars", "lic_year")
+    assert await core.apply_paid(pid, "ch_1")
+    assert await db.val("SELECT plan FROM licenses WHERE owner_id=300") == "year"
+    assert any("FAQ-" in p.get("text", "") for m, p in SENT if m == "sendMessage")
+
+
+async def test_license_stars_forced_and_demo_plans_test_only(lic_keys, monkeypatch, client):
+    monkeypatch.setattr(lic_keys, "SERVER", True)
+    await db.kv_set("payments", {"stars": {"enabled": False}, "demo": {"enabled": True}})
+    h = {"X-Init-Data": init_data(301)}
+    r = await client.post("/api/app/checkout", headers=h, json={"kind": "license", "license_plan": "month", "method": "stars"})
+    assert r.status_code == 200 and r.json()["invoice"]   # Stars для лицензий работают и без настройки кассы
+    r = await client.post("/api/app/checkout", headers=h, json={"kind": "plan", "plan_id": 1, "method": "stars"})
+    assert r.status_code == 400   # ненастоящий VPN в демо за настоящие деньги не продаём

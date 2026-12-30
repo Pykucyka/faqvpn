@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, fdate, fdt, haptic, money, plural, say } from "./api.js";
+import { api, copy, fdate, fdt, haptic, money, plural, say, tg } from "./api.js";
 import { Constructor } from "./constructor.jsx";
 import { Icon, Item, Seg, Sheet, Toggle } from "./ui.jsx";
 
@@ -77,6 +77,13 @@ function Dashboard({ d, go }) {
       <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="bal" onClick={() => (location.search = "")}>Кабинет</button></div>
       <UpdateBanner />
       {!d.readonly && <Setup s={d.setup} go={go} />}
+      {d.license && !d.license.valid && !d.license.server && d.license.clients >= d.license.limit * 0.8 && (
+        <div class={`limit-banner${d.license.clients >= d.license.limit ? " full" : ""}`}>
+          <b>{d.license.clients >= d.license.limit ? "Лимит бесплатного тарифа исчерпан" : "Скоро упрёшься в бесплатный лимит"}</b>
+          <span>Активных клиентов: {d.license.clients} из {d.license.limit}. {d.license.clients >= d.license.limit ? "Новые клиенты сейчас не подключаются." : ""} Лицензия Pro снимает лимит.</span>
+          <button class="btn primary small" onClick={() => tg?.openTelegramLink?.("https://t.me/FAQvpnbot?start=license")}>Купить лицензию</button>
+        </div>
+      )}
       <div class="kpis mt">
         <div class="kpi wide"><span>Выручка за 30 дней</span><b>{money(d.month_revenue)}</b>
           <div class="chart" aria-label="Выручка по дням">{d.series.map((x) => <i key={x.d} class={x.revenue ? "" : "z"} style={{ height: `${Math.max(2, (x.revenue / max) * 100)}%` }} title={`${x.d}: ${x.revenue}`} />)}</div>
@@ -297,19 +304,24 @@ function Payments() {
 }
 
 /* ---------- ещё ---------- */
-const MORE = [["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
+const MORE = [["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"], ["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
   ["bc", "Рассылки", "megaphone", "Сообщения по сегментам"], ["texts", "Тексты бота", "type", "Уведомления и ответы"],
   ["settings", "Настройки", "cog", "Пробник, партнёрка, поддержка, документы"], ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
   ["community", "Сообщество", "hash", "Топики, правила, новости"]];
 
 function More({ ro, onTheme }) {
   const [open, setOpen] = useState("");
+  const [server, setServer] = useState(false);
+  useEffect(() => { api("/api/admin/license").then((l) => setServer(!!l.server)).catch(() => {}); }, []);
   return (
     <>
       <h1 class="h1">Ещё</h1>
-      <div class="group">{MORE.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}</div>
+      <div class="group">{MORE.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}
+        {server && <Item icon="cart" title="Продажа лицензий" sub="Ключи, выручка, выдача и отзыв" onClick={() => setOpen("sales")} />}</div>
       <Sheet open={!!open} onClose={() => setOpen("")}>
         {open === "system" && <System ro={ro} />}
+        {open === "license" && <LicenseAdmin ro={ro} />}
+        {open === "sales" && <LicenseSales ro={ro} />}
         {open === "look" && <Look ro={ro} onTheme={onTheme} />}
         {open === "panels" && <Panels ro={ro} />}
         {open === "bc" && <Broadcasts ro={ro} />}
@@ -657,6 +669,96 @@ function System({ ro }) {
       <h3>Команды на сервере</h3>
       <div class="group">{[["faqvpn update", "обновиться"], ["faqvpn status", "состояние"], ["faqvpn doctor", "диагностика"], ["faqvpn logs", "логи"], ["faqvpn backup", "бэкап базы"]].map(([c, t]) => (
         <div class="item" key={c}><span class="tx"><code class="cmd">{c}</code></span><span class="val">{t}</span></div>))}</div>
+    </>
+  );
+}
+
+const LIC_NAMES = { free: "Старт — бесплатно", month: "Pro · месяц", year: "Pro · год", lifetime: "Навсегда" };
+
+function LicenseAdmin({ ro }) {
+  const [l, setL] = useState(null);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api("/api/admin/license").then(setL).catch((e) => say(e.message)); }, []);
+  if (!l) return <div class="empty"><div class="spin" style="margin:auto" /></div>;
+  const pct = l.limit ? Math.min(100, (l.clients / l.limit) * 100) : 0;
+  return (
+    <>
+      <h2>Лицензия</h2>
+      <div class="version-card">
+        <span class="muted">Тариф</span>
+        <b class="ver" style="font-size:30px">{LIC_NAMES[l.plan] || l.plan}</b>
+        {l.valid ? <span class="tag ok">{l.expires_at ? `до ${fdate(l.expires_at)}` : "бессрочно"}</span>
+          : l.reason ? <span class="tag bad">{l.reason}</span> : <span class="tag">до {l.free_limit} активных клиентов</span>}
+      </div>
+      {!l.valid && !l.server && (
+        <div class="group" style="padding:14px">
+          <div class="sub-top"><b>Активных клиентов</b><span class="tag">{l.clients} из {l.limit}</span></div>
+          <div class="progress"><i style={{ width: `${pct}%`, background: pct >= 100 ? "var(--bad)" : undefined }} /></div>
+          <p class="hint">Сверх лимита не подключаются только новые клиенты — старые продлеваются, оплаченное выдаётся всегда.</p>
+        </div>
+      )}
+      {!l.server && <>
+        <h3>Ключ</h3>
+        <input class="input" placeholder="FAQ-XXXXX-XXXXX-XXXXX-XXXXX" value={key} onInput={(e) => setKey(e.currentTarget.value.toUpperCase())} />
+        {l.key && <p class="hint">Сейчас: {l.key}</p>}
+        <div class="row2 mt">
+          <button class="btn primary" disabled={ro || busy || !key} onClick={async () => {
+            setBusy(true); try { setL(await api("/api/admin/license", { method: "PUT", body: { key } })); setKey(""); say("Лицензия активирована"); haptic("ok"); } catch (e) { say(e.message); haptic("err"); } setBusy(false);
+          }}>Активировать</button>
+          <button class="btn" onClick={() => tg?.openTelegramLink?.("https://t.me/FAQvpnbot?start=license")}>Купить</button>
+        </div>
+        <h3>Цены</h3>
+        <div class="group">{l.plans.map((p) => <Item key={p.id} title={p.title} sub={p.note} val={money(p.price)} />)}</div>
+      </>}
+      {l.server && <p class="hint">Это сервер лицензий — у него бессрочная лицензия. Продажи — в «Ещё → Продажа лицензий».</p>}
+    </>
+  );
+}
+
+function LicenseSales({ ro }) {
+  const [d, setD] = useState(null);
+  const [q, setQ] = useState("");
+  const [n, setN] = useState({ owner_id: "", plan: "year", note: "" });
+  const load = () => api(`/api/admin/licenses?q=${encodeURIComponent(q)}`).then(setD).catch((e) => say(e.message));
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q]);
+  if (!d) return <div class="empty"><div class="spin" style="margin:auto" /></div>;
+  const act = async (key, action, days = 30) => { try { setD(await api(`/api/admin/licenses/${key}`, { method: "POST", body: { action, days } })); say("Готово"); } catch (e) { say(e.message); } };
+  return (
+    <>
+      <h2>Продажа лицензий</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Активных</span><b>{d.stats.active ?? 0}</b></div>
+        <div class="kpi"><span>Навсегда</span><b>{d.stats.lifetime ?? 0}</b></div>
+        <div class="kpi"><span>За 30 дней</span><b>{money(d.stats.month_revenue)}</b></div>
+        <div class="kpi"><span>Всего</span><b>{money(d.stats.revenue)}</b></div>
+      </div>
+      <h3>Выдать вручную</h3>
+      <div class="group" style="padding:14px">
+        <div class="row2">
+          <label class="field"><span>Telegram ID</span><input class="input" inputMode="numeric" value={n.owner_id} onInput={(e) => setN({ ...n, owner_id: e.currentTarget.value.replace(/\D/g, "") })} /></label>
+          <label class="field"><span>Тариф</span><select class="input select" value={n.plan} onChange={(e) => setN({ ...n, plan: e.currentTarget.value })}>
+            <option value="month">Pro · месяц</option><option value="year">Pro · год</option><option value="lifetime">Навсегда</option></select></label>
+        </div>
+        <label class="field"><span>Заметка</span><input class="input" value={n.note} placeholder="За что выдана" onInput={(e) => setN({ ...n, note: e.currentTarget.value })} /></label>
+        <button class="btn primary small" disabled={ro || !n.owner_id} onClick={async () => {
+          try { setD(await api("/api/admin/licenses", { method: "POST", body: { ...n, owner_id: +n.owner_id } })); say("Ключ выдан и отправлен человеку"); setN({ ...n, owner_id: "", note: "" }); } catch (e) { say(e.message); }
+        }}>Выдать и отправить</button>
+      </div>
+      <h3>Ключи</h3>
+      <input class="input" placeholder="Ключ, @бот или ID владельца" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+      <div class="group mt">{d.items.length ? d.items.map((l) => (
+        <div class="item" key={l.key} style="display:block">
+          <div class="sub-top"><button class="cmd" onClick={() => copy(l.key, "Ключ скопирован")}>{l.key}</button>
+            <span class={`tag ${l.status !== "active" ? "bad" : l.expires_at && l.expires_at < Date.now() / 1000 ? "warn" : "ok"}`}>{l.status !== "active" ? "отозван" : l.expires_at ? `до ${fdate(l.expires_at)}` : "навсегда"}</span></div>
+          <small class="muted" style="display:block;margin-top:4px">{LIC_NAMES[l.plan]} · владелец {l.owner_id}{l.bot_username ? ` · @${l.bot_username}` : " · не привязан"}{l.clients ? ` · ${l.clients} клиентов` : ""}{l.version ? ` · v${l.version}` : ""}</small>
+          <div class="kb-tools">
+            {l.expires_at > 0 && <button class="btn small" disabled={ro} onClick={() => act(l.key, "extend", 30)}>+30 дней</button>}
+            {l.bot_id && <button class="btn small" disabled={ro} onClick={() => act(l.key, "unbind")}>Отвязать бота</button>}
+            {l.status === "active" ? <button class="btn small danger" disabled={ro} onClick={() => confirm("Отозвать ключ?") && act(l.key, "revoke")}>Отозвать</button>
+              : <button class="btn small" disabled={ro} onClick={() => act(l.key, "restore")}>Вернуть</button>}
+          </div>
+        </div>)) : <div class="empty">Ключей пока нет</div>}</div>
     </>
   );
 }

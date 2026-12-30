@@ -116,6 +116,23 @@ async def grant(user_id: int, days: int, *, plan: dict | None = None, traffic_gb
     return await last_sub(user_id)
 
 
+LIMIT_TEXT = "Сейчас мы не принимаем новых клиентов. Загляни чуть позже или напиши в поддержку."
+
+
+async def notify_limit() -> None:
+    """Раз в сутки — админам: бесплатный лимит клиентов исчерпан."""
+    from . import license
+    day = db.now() // 86400
+    if await db.kv_get("limit_notified") == day:
+        return
+    await db.kv_set("limit_notified", day)
+    for a in config.ADMIN_IDS:
+        await tg.safe("sendMessage", chat_id=a, parse_mode="HTML",
+                      text=f"⚠️ <b>Достигнут лимит бесплатного тарифа — {license.FREE_LIMIT} активных клиентов.</b>\n"
+                           "Новые клиенты сейчас не могут подключиться (старые продлеваются как обычно).\n\n"
+                           "Лицензия Pro снимает лимит: https://t.me/FAQvpnbot?start=license")
+
+
 async def trial_available(user: dict) -> bool:
     s = await settings.get()
     return bool(s["trial_enabled"]) and not user.get("trial_used") and not await last_sub(user["id"])
@@ -128,6 +145,10 @@ async def activate_trial(user: dict) -> tuple[bool, str]:
     if not await trial_available(user):
         price = await db.val("SELECT MIN(price) FROM plans WHERE active=1") or 0
         return False, tx["trial_used"].format(min_price=price, currency=s["currency"])
+    from . import license
+    if not await license.can_accept_new_client():
+        await notify_limit()
+        return False, LIMIT_TEXT
     days = s["trial_days"] + (s["ref_welcome_days"] if user.get("ref_by") and s["ref_enabled"] else 0)
     db_ = await db.conn()
     cur = await db_.execute("UPDATE users SET trial_used=1 WHERE id=? AND trial_used=0", (user["id"],))
@@ -220,6 +241,16 @@ async def apply_paid(payment_id: int, ext_id: str = "") -> bool:
         await use_promo(pay["promo"], pay["user_id"])  # счёт истекал и промокод вернули — занимаем снова
     s, tx = await settings.get(), await settings.texts()
     uid = pay["user_id"]
+    if pay["kind"].startswith("lic_"):
+        from . import license
+        lic = await license.issue(uid, pay["kind"][4:], payment_id)
+        await tg.safe("sendMessage", chat_id=uid, parse_mode="HTML", text=license.install_text(lic),
+                      link_preview_options={"is_disabled": True})
+        await db.log("pay", f"{pay['amount']}{s['currency']} {pay['method']} лицензия {pay['kind'][4:]}", uid)
+        for a in config.ADMIN_IDS:
+            await tg.safe("sendMessage", chat_id=a, text=f"💰 Продана лицензия {pay['kind'][4:]} за {pay['amount']}₽ "
+                          f"({pay['method']}) — клиент {uid}")
+        return True
     if pay["kind"] == "plan":
         plan = await db.one("SELECT * FROM plans WHERE id=?", pay["plan_id"])  # промокод занят ещё при создании счёта
         try:

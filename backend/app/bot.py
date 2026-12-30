@@ -65,6 +65,14 @@ async def on_message(m: dict) -> None:
         await tg.safe("sendMessage", chat_id=u["id"], text=(await settings.texts())["banned"])
         return
     if cmd == "/start":
+        if arg == "license" and config.PUBLIC_URL:
+            from . import license
+            if license.SERVER:
+                await tg.safe("sendMessage", chat_id=u["id"], parse_mode="HTML",
+                              text="<b>FAQ VPN для своего VPN-сервиса</b>\nБесплатно до 50 клиентов, Pro — безлимит и все обновления.",
+                              reply_markup={"inline_keyboard": [[{"text": "Выбрать лицензию", "style": "primary",
+                                                                  "web_app": {"url": config.PUBLIC_URL + "/?open=license"}}]]})
+                return
         if arg.startswith("promo_"):
             ok, msg = await core.redeem_promo(arg[6:], u["id"])
             await tg.safe("sendMessage", chat_id=u["id"], text=("🎟 " if ok else "") + msg)

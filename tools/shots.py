@@ -12,7 +12,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 TOKEN, UID, PORT = "123:LOCAL", 777, 8131
 data = tempfile.mkdtemp()
 env = {**os.environ, "BOT_TOKEN": TOKEN, "ADMIN_IDS": str(UID), "DATA_DIR": data, "PUBLIC_URL": f"http://127.0.0.1:{PORT}",
-       "WEBAPP_DIST": str(ROOT / "webapp/dist"), "DEMO_MODE": "1"}
+       "WEBAPP_DIST": str(ROOT / "webapp/dist"), "DEMO_MODE": "1", "LICENSE_SERVER": "1"}
 srv = subprocess.Popen([str(ROOT / "backend/.venv/bin/uvicorn"), "app.main:app", "--port", str(PORT), "--log-level", "warning"],
                        cwd=ROOT / "backend", env=env)
 
@@ -88,8 +88,11 @@ def shoot():
                     pg.goto(base + f"/?open={sheet}"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
                     pg.screenshot(path=str(OUT / f"{theme}-{sheet}.png"))
                 pg.goto(base + "/?open=plans"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(700)
-                pg.get_by_text("Тестовая оплата").click(); pg.locator(".sheet").get_by_role("button", name="Оплатить").click()
+                pg.get_by_text("Тестовая оплата").click(); pg.get_by_role("button", name="Оплатить").click()
                 pg.wait_for_timeout(1500); pg.screenshot(path=str(OUT / f"{theme}-success.png"))
+                for o in ("friends", "profile", "license"):
+                    pg.goto(base + f"/?open={o}"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(1000)
+                    pg.screenshot(path=str(OUT / f"{theme}-{o}.png"))
             pg.goto(base + "/?open=admin"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
             pg.screenshot(path=str(OUT / f"{theme}-admin.png"))
             if theme in ("lime", "lime-light"):

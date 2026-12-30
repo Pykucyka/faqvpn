@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from .. import __version__, community, config, core, db, panels, payments, render, settings, site, updates
+from .. import __version__, community, config, core, db, license, panels, payments, render, settings, site, updates
 from .deps import admin, admin_preview, mask_id, mask_name
 
 router = APIRouter(prefix="/api/admin")
@@ -45,6 +45,7 @@ async def dashboard(a: dict = Depends(admin)):
         "trial_conversion": round(payers / trials * 100, 1) if trials else 0,
         "payers": payers, "series": series,
         "setup": await _setup(),
+        "license": {**(await license.status()), "clients": await license.active_clients(), "server": license.SERVER},
         "log": _mask_log(await db.all("SELECT at, kind, user_id, text FROM log ORDER BY id DESC LIMIT 30"), a),
         "readonly": a["readonly"], "demo": config.DEMO_MODE,
     }
@@ -629,3 +630,99 @@ async def system_backup(a: dict = Depends(admin)):
     for old in sorted(bdir.glob("*.sqlite3"), reverse=True)[30:]:
         old.unlink()
     return await system(0, a)
+
+
+# ---------- лицензия этой установки ----------
+@router.get("/license")
+async def license_get(a: dict = Depends(admin)):
+    st = await license.status()
+    if a["readonly"]:
+        st["key"] = ""
+    return {**st, "clients": await license.active_clients(), "free_limit": license.FREE_LIMIT, "server": license.SERVER,
+            "plans": license.public_plans(), "checked_at": await db.kv_get("license_checked_at", 0)}
+
+
+class LicenseKeyIn(BaseModel):
+    key: str
+
+
+@router.put("/license")
+async def license_set(body: LicenseKeyIn, a: dict = Depends(admin)):
+    k = body.key.strip().upper()
+    if k and not re.fullmatch(r"FAQ(-[0-9A-F]{5}){4}", k):
+        raise HTTPException(400, "Ключ выглядит как FAQ-XXXXX-XXXXX-XXXXX-XXXXX")
+    await db.kv_set("license_key", k)
+    await db.kv_set("license_token", None)
+    st = await license.check(force=True)
+    if k and not st["valid"]:
+        raise HTTPException(400, st.get("reason") or "Сервер лицензий не подтвердил ключ — попробуй позже")
+    return await license_get(a)
+
+
+# ---------- сервер лицензий: управление ----------
+def _need_server():
+    if not license.SERVER:
+        raise HTTPException(404, "Это не сервер лицензий")
+
+
+@router.get("/licenses")
+async def licenses_list(q: str = "", a: dict = Depends(admin)):
+    _need_server()
+    if a["readonly"]:
+        return {"items": [], "stats": {}}
+    where, args = "1=1", []
+    if q:
+        where = "(key LIKE ? OR bot_username LIKE ? OR CAST(owner_id AS TEXT)=?)"
+        args = [f"%{q.upper()}%", f"%{q.lstrip('@')}%", q]
+    items = await db.all(f"SELECT * FROM licenses WHERE {where} ORDER BY created_at DESC LIMIT 200", *args)
+    stats = {
+        "active": await db.val("SELECT COUNT(*) FROM licenses WHERE status='active' AND (expires_at=0 OR expires_at>?)", db.now()),
+        "lifetime": await db.val("SELECT COUNT(*) FROM licenses WHERE status='active' AND expires_at=0"),
+        "revenue": await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' AND kind LIKE 'lic_%'"),
+        "month_revenue": await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' AND kind LIKE 'lic_%' "
+                                      "AND paid_at>?", db.now() - 30 * DAY),
+    }
+    return {"items": items, "stats": stats, "plans": license.public_plans()}
+
+
+class LicenseIssueIn(BaseModel):
+    owner_id: int
+    plan: str
+    note: str = ""
+
+
+@router.post("/licenses")
+async def licenses_issue(body: LicenseIssueIn, a: dict = Depends(admin)):
+    _need_server()
+    if body.plan not in license.PLANS:
+        raise HTTPException(400, "Неизвестный тариф")
+    lic = await license.issue(body.owner_id, body.plan, note=body.note or f"выдана админом {a['id']}")
+    from .. import tg
+    await tg.safe("sendMessage", chat_id=body.owner_id, parse_mode="HTML", text=license.install_text(lic),
+                  link_preview_options={"is_disabled": True})
+    return await licenses_list("", a)
+
+
+class LicenseActionIn(BaseModel):
+    action: str        # revoke | restore | unbind | extend
+    days: int = 30
+
+
+@router.post("/licenses/{key}")
+async def licenses_action(key: str, body: LicenseActionIn, a: dict = Depends(admin)):
+    _need_server()
+    lic = await db.one("SELECT * FROM licenses WHERE key=?", key)
+    if not lic:
+        raise HTTPException(404, "Ключ не найден")
+    if body.action == "revoke":
+        await db.run("UPDATE licenses SET status='revoked' WHERE key=?", key)
+    elif body.action == "restore":
+        await db.run("UPDATE licenses SET status='active' WHERE key=?", key)
+    elif body.action == "unbind":
+        await db.run("UPDATE licenses SET bot_id=NULL, bot_username=NULL WHERE key=?", key)
+    elif body.action == "extend" and lic["expires_at"]:
+        await db.run("UPDATE licenses SET expires_at=? WHERE key=?", max(lic["expires_at"], db.now()) + body.days * DAY, key)
+    else:
+        raise HTTPException(400, "Неизвестное действие")
+    await db.log("license", f"{a['id']}: {body.action} {key}", lic["owner_id"])
+    return await licenses_list("", a)

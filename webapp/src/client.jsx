@@ -5,47 +5,98 @@ import { Icon, Item, Meter, Seg, Sheet } from "./ui.jsx";
 
 const PLATFORMS = [["ios", "iPhone"], ["android", "Android"], ["windows", "Windows"], ["macos", "Mac"], ["linux", "Linux"]];
 
+const TABS = [["home", "Главная", "bolt"], ["plans", "Тарифы", "cart"], ["friends", "Друзья", "users"], ["profile", "Профиль", "wallet"]];
+const TAB_OPEN = { plans: "plans", ref: "friends", friends: "friends", profile: "profile" };
+
 export function Client({ me, reload, open: initial }) {
-  const [sheet, setSheet] = useState(initial && initial !== "home" ? initial : "");
+  const [tab, setTab] = useState(TAB_OPEN[initial] || "home");
+  const [sheet, setSheet] = useState(initial && !TAB_OPEN[initial] && initial !== "home" ? initial : "");
   const [payload, setPayload] = useState(null);
-  const s = me.settings, sub = me.sub, cur = s.currency;
+  const s = me.settings, cur = s.currency;
+  const go = (name, data = null) => {
+    haptic();
+    if (TAB_OPEN[name]) { setTab(TAB_OPEN[name]); setSheet(""); scrollTo(0, 0); return; }
+    setPayload(data); setSheet(name);
+  };
+  const close = () => setSheet("");
+  const paid = (kind) => { setTab("home"); go("success", kind); };
+
+  return (
+    <div class="app-shell">
+      <main class="page" key={tab}>
+        {tab === "home" && <Home me={me} reload={reload} go={go} setSheet={setSheet} />}
+        {tab === "plans" && <div class="rise"><Plans me={me} reload={reload} done={() => paid("plan")} page /></div>}
+        {tab === "friends" && <Friends me={me} />}
+        {tab === "profile" && <Profile me={me} go={go} />}
+      </main>
+      <nav class="tabbar"><div class="tabbar-in">
+        {TABS.filter(([k]) => k !== "friends" || (s.ref_enabled && s.theme.sections?.referral)).map(([k, t, ic]) => (
+          <button key={k} class={tab === k ? "on" : ""} onClick={() => { haptic(); setTab(k); setSheet(""); scrollTo(0, 0); }}><Icon name={ic} />{t}</button>
+        ))}
+      </div></nav>
+
+      <Sheet open={sheet === "connect"} onClose={close}><Connect me={me} qr={payload === "qr"} /></Sheet>
+      <Sheet open={sheet === "topup"} onClose={close}><Topup me={me} reload={reload} done={() => go("success", "topup")} /></Sheet>
+      <Sheet open={sheet === "success"} onClose={close}><Success me={me} kind={payload} go={go} close={close} /></Sheet>
+      <Sheet open={sheet === "devices"} onClose={close}><Devices /></Sheet>
+      <Sheet open={sheet === "promo"} onClose={close}><Promo reload={reload} done={close} /></Sheet>
+      <Sheet open={sheet === "history"} onClose={close}><History cur={cur} /></Sheet>
+      <Sheet open={sheet === "docs"} onClose={close}><Docs initial={payload} /></Sheet>
+      <Sheet open={sheet === "status"} onClose={close}><Status items={s.status_page} /></Sheet>
+      <Sheet open={sheet === "doctor"} onClose={close}><Doctor me={me} go={go} /></Sheet>
+      {me.store && <Sheet open={sheet === "license"} onClose={close}><LicenseStore me={me} reload={reload} /></Sheet>}
+    </div>
+  );
+}
+
+function Greeting({ me, go }) {
+  const s = me.settings;
+  const tgUser = tg?.initDataUnsafe?.user || {};
+  const h = new Date().getHours();
+  const hello = h < 6 ? "Доброй ночи" : h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер";
+  return (
+    <header class="hello">
+      {tgUser.photo_url ? <img class="ava" src={tgUser.photo_url} alt="" /> : <span class="ava">{(me.user.name || "Д")[0]}</span>}
+      <span class="tx"><small>{hello}</small><b>{me.user.name || "друг"}</b></span>
+      <span class="brandmark">{s.theme.logo ? <img src={s.theme.logo} alt="" /> : <span class="mark" aria-hidden="true">{(s.brand || "V")[0]}</span>}{s.brand}</span>
+    </header>
+  );
+}
+
+function Home({ me, reload, go, setSheet }) {
+  const s = me.settings, sub = me.sub;
   const sec = s.theme.sections || {};
   const active = sub.status === "active";
-  const go = (name, data = null) => { haptic(); setPayload(data); setSheet(name); };
-  const close = () => setSheet("");
-
+  const left = sub.days_left || 0;
+  const period = sub.is_trial ? s.trial_days || 3 : (me.plans.find((p) => p.name === sub.plan)?.days || 30);
+  const frac = active ? Math.max(0.03, Math.min(1, left / Math.max(period, left))) : 0;
+  const pill = active ? (left <= 3 ? ["warn", "Скоро закончится"] : ["ok", "Активна"]) : sub.status === "expired" ? ["bad", "Закончилась"] : null;
   const trial = async () => {
     try { await api("/api/app/trial", { method: "POST" }); haptic("ok"); say(`Пробный период на ${s.trial_days} дн. включён`); await reload(); setSheet("connect"); }
     catch (e) { say(e.message); haptic("err"); }
   };
-  const left = sub.days_left || 0;
-  const pill = active ? (left <= 3 ? ["warn", "Скоро закончится"] : ["ok", "Активна"]) : sub.status === "expired" ? ["bad", "Закончилась"] : null;
 
   return (
-    <main class="page">
-      <header class="top">
-        <div class="brand">
-          {s.theme.logo ? <img src={s.theme.logo} alt="" /> : <span class="mark" aria-hidden="true">{(s.brand || "V")[0]}</span>}
-          <span>{s.brand}</span>
-        </div>
-        <button class="bal" onClick={() => go("topup")} aria-label="Баланс">{money(me.user.balance, cur)}</button>
-      </header>
+    <>
+      <Greeting me={me} go={go} />
 
       {sub.status !== "none" ? (
-        <section class="card subcard rise">
+        <section class={`card hero rise${active ? " live" : ""}`}>
           <div class="sub-top">
             <span class="sub-name">{sub.plan || "Подписка"}</span>
             {pill && <span class={`pill ${pill[0]}`}>{pill[1]}</span>}
           </div>
           <div class="sub-days"><b>{active ? left : 0}</b><span>{plural(active ? left : 0, "день", "дня", "дней")}</span></div>
+          <div class="period" aria-hidden="true"><i style={{ width: `${frac * 100}%` }} /></div>
           <p class="sub-date">{active ? `Действует до ${sub.expire_date}` : `Отключена ${sub.expire_date}. Продли — и всё снова заработает.`}</p>
-          {active && sub.limit > 0 && <><Meter used={sub.used} limit={sub.limit} /><p class="fine">Трафик: {gb(sub.used)} из {gb(sub.limit)}</p></>}
+          {active && sub.limit > 0 && <p class="fine">Трафик: {gb(sub.used)} из {gb(sub.limit)}</p>}
           <div class="sub-actions">
-            {active && <button class="btn primary big" onClick={() => go("connect")}>Подключить</button>}
-            <button class={`btn big${active ? "" : " primary"}`} onClick={() => go("plans")}>Продлить</button>
+            {active ? <button class="btn primary big" onClick={() => go("connect")}><Icon name="bolt" size={20} cls="" />Подключить</button>
+              : <button class="btn primary big" onClick={() => go("plans")}>Продлить подписку</button>}
           </div>
           {active && (
-            <div class="tools">
+            <div class="tools four">
+              <button class="tool" onClick={() => go("plans")}><Icon name="star" />Продлить</button>
               {sec.devices && <button class="tool" onClick={() => go("devices")}><Icon name="phone" />Устройства</button>}
               <button class="tool" onClick={() => go("connect", "qr")}><Icon name="qr" />QR-код</button>
               <button class="tool" onClick={() => copy(sub.sub_url, "Ссылка скопирована")}><Icon name="copy" />Ссылка</button>
@@ -53,9 +104,9 @@ export function Client({ me, reload, open: initial }) {
           )}
         </section>
       ) : me.user.trial_available ? (
-        <section class="card trial rise">
+        <section class="card hero trial rise">
           <div class="sub-top"><span class="sub-name">Пробный период</span><span class="pill ok">Бесплатно</span></div>
-          <h2 class="trial-title">Попробуй {s.trial_days} {plural(s.trial_days, "день", "дня", "дней")} без оплаты</h2>
+          <h2 class="trial-title">{s.trial_days} {plural(s.trial_days, "день", "дня", "дней")} без оплаты</h2>
           <p class="sub">Без карты и привязок. Подключение займёт минуту.</p>
           <div class="facts">
             <div><b>{s.trial_days}</b><span>{plural(s.trial_days, "день", "дня", "дней")}</span></div>
@@ -66,7 +117,7 @@ export function Client({ me, reload, open: initial }) {
           <button class="btn link" onClick={() => go("plans")}>Сразу выбрать тариф</button>
         </section>
       ) : (
-        <section class="card rise">
+        <section class="card hero rise">
           <h2 class="trial-title">Подписки пока нет</h2>
           <p class="sub">Выбери тариф — подключение займёт минуту.</p>
           <button class="btn primary big mt" onClick={() => go("plans")}>Выбрать тариф</button>
@@ -88,43 +139,137 @@ export function Client({ me, reload, open: initial }) {
         </button>
       )}
 
-      {s.ref_enabled && sec.referral && (
-        <div class="card ref-card rise">
-          <span class="ref-ic"><Icon name="users" /></span>
-          <span class="tx"><b>Пригласи друга</b><small>{s.ref_percent}% с его оплат — тебе на баланс, другу +{s.ref_welcome_days} дн.</small></span>
-          <button class="btn primary small" onClick={() => go("ref")}>Позвать</button>
-        </div>
+      {me.store && (
+        <button class="card store-card rise" onClick={() => go("license")}>
+          <span class="tx"><small>Для владельцев VPN</small><b>Свой бот как этот</b><span>Бесплатно до {me.store.free_limit} клиентов · Pro от {money(me.store.plans[0].price)}/мес</span></span>
+          <Icon name="chev" size={18} cls="chev" />
+        </button>
       )}
 
       <div class="card list rise">
-        {active && <Item icon="wrench" title="Не работает VPN" onClick={() => go("doctor")} />}
-        {sec.promo && <Item icon="ticket" title="Промокод" onClick={() => go("promo")} />}
-        <Item icon="wallet" title="Баланс" val={money(me.user.balance, cur)} onClick={() => go("topup")} />
-        <Item icon="receipt" title="История оплат" onClick={() => go("history")} />
+        {active && <Item icon="wrench" title="Не работает VPN" sub="Проверим по шагам" onClick={() => go("doctor")} />}
+        {sec.support && <Item icon="chat" title="Поддержка" sub="Отвечаем в Telegram" onClick={() => openLink(s.support_url)} />}
       </div>
-
-      <div class="card list rise">
-        {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
-        {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
-        {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
-      </div>
-
-      <Sheet open={sheet === "connect"} onClose={close}><Connect me={me} qr={payload === "qr"} /></Sheet>
-      <Sheet open={sheet === "plans"} onClose={close}><Plans me={me} reload={reload} done={() => go("success", "plan")} /></Sheet>
-      <Sheet open={sheet === "topup"} onClose={close}><Topup me={me} reload={reload} done={() => go("success", "topup")} /></Sheet>
-      <Sheet open={sheet === "success"} onClose={close}><Success me={me} kind={payload} go={go} close={close} /></Sheet>
-      <Sheet open={sheet === "devices"} onClose={close}><Devices /></Sheet>
-      <Sheet open={sheet === "ref"} onClose={close}><Ref me={me} /></Sheet>
-      <Sheet open={sheet === "promo"} onClose={close}><Promo reload={reload} done={close} /></Sheet>
-      <Sheet open={sheet === "history"} onClose={close}><History cur={cur} /></Sheet>
-      <Sheet open={sheet === "docs"} onClose={close}><Docs initial={payload} /></Sheet>
-      <Sheet open={sheet === "status"} onClose={close}><Status items={s.status_page} /></Sheet>
-      <Sheet open={sheet === "doctor"} onClose={close}><Doctor me={me} go={go} /></Sheet>
-    </main>
+      {me.admin && <button class="btn link" onClick={() => (location.search = "?open=admin")}>Открыть админку</button>}
+    </>
   );
 }
 
-/* ---------- подключение ---------- */
+function Friends({ me }) {
+  const [st, setSt] = useState(null);
+  useEffect(() => { api("/api/app/ref").then(setSt).catch(() => setSt({ invited: 0, paid: 0, earned: 0 })); }, []);
+  const s = me.settings, link = me.user.ref_link;
+  return (
+    <div class="rise">
+      <h1 class="page-title">Друзья</h1>
+      <section class="card friends-hero">
+        <b>{s.ref_percent}%</b>
+        <p>с каждой оплаты друга — тебе на баланс. Другу — +{s.ref_welcome_days} {plural(s.ref_welcome_days, "день", "дня", "дней")} к пробному периоду.</p>
+      </section>
+      <div class="stats3">
+        <div class="card"><b>{st?.invited ?? "—"}</b><span>пришли</span></div>
+        <div class="card"><b>{st?.paid ?? "—"}</b><span>оплатили</span></div>
+        <div class="card"><b>{st ? money(st.earned, s.currency) : "—"}</b><span>заработано</span></div>
+      </div>
+      <section class="card">
+        <span class="sub-name">Твоя ссылка</span>
+        <div class="code mt" style="margin-top:8px">{link}</div>
+        <div class="row2 mt">
+          <button class="btn" onClick={() => copy(link)}><Icon name="copy" size={18} cls="" />Скопировать</button>
+          <button class="btn primary" onClick={() => openLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(s.brand + " — VPN, который просто работает")}`)}><Icon name="send" size={18} cls="" />Поделиться</button>
+        </div>
+      </section>
+      <div class="steps">
+        <div class="step"><div><b>Отправь ссылку другу</b><p class="muted">В личку, в чат или в сторис.</p></div></div>
+        <div class="step"><div><b>Друг подключается</b><p class="muted">И получает бонусные дни к пробному периоду.</p></div></div>
+        <div class="step"><div><b>Ты получаешь {s.ref_percent}%</b><p class="muted">С каждой его оплаты — сразу на баланс, без ограничений по сроку.</p></div></div>
+      </div>
+    </div>
+  );
+}
+
+function Profile({ me, go }) {
+  const s = me.settings, sec = s.theme.sections || {};
+  return (
+    <div class="rise">
+      <h1 class="page-title">Профиль</h1>
+      <section class="card balance-card">
+        <span class="sub-name">Баланс</span>
+        <b>{money(me.user.balance, s.currency)}</b>
+        <div class="row2 mt"><button class="btn primary" onClick={() => go("topup")}>Пополнить</button><button class="btn" onClick={() => go("history")}>История</button></div>
+      </section>
+      <div class="card list">
+        {me.sub.status === "active" && sec.devices && <Item icon="phone" title="Устройства" val={`до ${me.sub.devices || "∞"}`} onClick={() => go("devices")} />}
+        {sec.promo && <Item icon="ticket" title="Промокод" onClick={() => go("promo")} />}
+        <Item icon="receipt" title="История оплат" onClick={() => go("history")} />
+      </div>
+      <div class="card list">
+        {sec.status && s.status_page?.length > 0 && <Item icon="server" title="Статус серверов" onClick={() => go("status")} />}
+        {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
+        {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
+        {me.store && <Item icon="star" title="Лицензия FAQ VPN" sub={me.store.mine.length ? "Мои ключи и установка" : "Свой бот как этот"} onClick={() => go("license")} />}
+        {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
+      </div>
+      <p class="fine center-text">ID {me.user.id}</p>
+    </div>
+  );
+}
+
+const LIC_FEATURES = ["Бот с конструктором экранов, кнопок и гифок", "Кабинет в стиле Telegram: тарифы, подключение, рефералы", "Remnawave, 3x-ui, Marzban", "Stars, карты, СБП, крипта", "Установка одной командой, обновления из бота"];
+
+function LicenseStore({ me, reload }) {
+  const plans = me.store.plans;
+  const [pid, setPid] = useState("year");
+  const methods = me.store.methods;
+  const [method, setMethod] = useState(methods[0]?.id);
+  const [busy, setBusy] = useState(false);
+  const plan = plans.find((p) => p.id === pid);
+  const install = "curl -fsSL https://raw.githubusercontent.com/Pykucyka/faqvpn/main/install.sh | sudo bash";
+  return (
+    <>
+      <h2>FAQ VPN для своего сервиса</h2>
+      <p class="sub">Этот бот и кабинет — на твоём сервере, под твоим брендом. Бесплатно до {me.store.free_limit} активных клиентов.</p>
+      {me.store.mine.length > 0 && (
+        <>
+          <h3>Мои лицензии</h3>
+          {me.store.mine.map((l) => (
+            <div class="card lic-key" key={l.key}>
+              <div class="sub-top"><b>{plans.find((p) => p.id === l.plan)?.title || l.plan}</b>
+                <span class={`pill ${l.status === "active" ? "ok" : "bad"}`}>{l.status !== "active" ? "отозвана" : l.expires_at ? `до ${fdate(l.expires_at)}` : "навсегда"}</span></div>
+              <button class="code mt" style="width:100%;text-align:left;margin-top:10px" onClick={() => copy(l.key, "Ключ скопирован")}>{l.key}</button>
+              <p class="fine">{l.bot_username ? `Привязан к @${l.bot_username}` : "Привяжется к боту при первой проверке"}</p>
+            </div>
+          ))}
+          <button class="btn mt" style="width:100%" onClick={() => copy(install, "Команда установки скопирована")}><Icon name="copy" size={18} cls="" />Команда установки</button>
+        </>
+      )}
+      <h3>{me.store.mine.length ? "Продлить или перейти на другой тариф" : "Тарифы"}</h3>
+      <div class="plans">
+        {plans.map((p) => (
+          <button key={p.id} class={`plan${p.id === pid ? " on" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
+            <b>{p.title}{p.id === "year" && <span class="badge">Выгодно</span>}{p.old_price > 0 && <span class="badge">Старт</span>}</b>
+            <small>{p.note}</small>
+            <span class="price">{p.old_price > 0 && <s>{money(p.old_price)}</s>}{money(p.price)}</span>
+          </button>
+        ))}
+      </div>
+      <h3>Что внутри</h3>
+      <div class="card list">{LIC_FEATURES.map((f) => <Item key={f} icon="check" title={f} />)}</div>
+      <h3>Оплата</h3>
+      <Methods me={{ ...me, methods }} value={method} onChange={setMethod} price={plan?.price || 0} />
+      <div class="sheet-foot">
+        <button class="btn primary big" disabled={busy || !method} onClick={async () => {
+          setBusy(true);
+          try { await pay(await api("/api/app/checkout", { method: "POST", body: { kind: "license", license_plan: pid, method } }), reload, () => say("Ключ отправлен тебе в чат с ботом")); }
+          catch (e) { say(e.message); haptic("err"); }
+          setBusy(false);
+        }}>{busy ? "Создаю счёт…" : `Купить за ${money(plan?.price || 0)}`}</button>
+        <p class="fine" style="text-align:center">Ключ придёт в чат сразу после оплаты</p>
+      </div>
+    </>
+  );
+}
+
 const APP_COLORS = { nya: "var(--accent)", happ: "#6c5ce7", v2raytun: "#2e7cf6", hiddify: "#00a3ff", streisand: "#ff7a45" };
 const STORE = { ios: "App Store", macos: "App Store", android: "Google Play", windows: "Скачать для Windows", linux: "Скачать для Linux" };
 
@@ -268,7 +413,7 @@ async function pay(res, reload, done) {
   }
 }
 
-function Plans({ me, reload, done }) {
+function Plans({ me, reload, done, page }) {
   const plans = me.plans;
   const [pid, setPid] = useState(plans[1]?.id || plans[0]?.id);
   const [method, setMethod] = useState(me.methods[0]?.id || "balance");
@@ -301,7 +446,7 @@ function Plans({ me, reload, done }) {
 
   return (
     <>
-      <h2>{me.sub.status === "active" ? "Продление" : "Тарифы"}</h2>
+      {page ? <h1 class="page-title">Тарифы</h1> : <h2>{me.sub.status === "active" ? "Продление" : "Тарифы"}</h2>}
       <p class="sub">{me.sub.status === "active" ? `Дни добавятся к текущей подписке (до ${me.sub.expire_date}).` : "Все тарифы — полный доступ ко всем серверам."}</p>
       <div class="plans">
         {plans.map((p) => {
@@ -325,7 +470,7 @@ function Plans({ me, reload, done }) {
       <h3>Способ оплаты</h3>
       <Methods me={me} value={method} onChange={setMethod} allowBalance price={price} />
       {err && <p class="err">{err}</p>}
-      <div class="sheet-foot">
+      <div class={page ? "sheet-foot in-page" : "sheet-foot"}>
         <button class="btn primary big" disabled={busy || !plan || !method} onClick={buy}>
           {busy ? "Создаю счёт…" : `Оплатить ${money(price, cur)}`}
         </button>
@@ -385,27 +530,6 @@ function Devices() {
           </div>))}
         </div>
       ) : <div class="empty">Пока ни одного устройства. Они появятся после первого подключения.</div>)}
-    </>
-  );
-}
-
-function Ref({ me }) {
-  const [st, setSt] = useState(null);
-  useEffect(() => { api("/api/app/ref").then(setSt).catch(() => {}); }, []);
-  const s = me.settings, link = me.user.ref_link;
-  return (
-    <>
-      <h2>Пригласить друга</h2>
-      <p class="sub">Друг получит +{s.ref_welcome_days} дн. к пробному периоду, а ты — {s.ref_percent}% с каждой его оплаты на баланс.</p>
-      <div class="code">{link}</div>
-      <div class="row2 mt">
-        <button class="btn ghost small" onClick={() => copy(link)}>Скопировать</button>
-        <button class="btn primary small" onClick={() => openLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(s.brand)}`)}>Поделиться</button>
-      </div>
-      {st && <div class="group mt">
-        <Item title="Пришли по ссылке" val={st.invited} />
-        <Item title="Из них оплатили" val={st.paid} />
-      </div>}
     </>
   );
 }

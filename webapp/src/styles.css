@@ -343,3 +343,66 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 .ref-card .tx small { display: block; font-size: 13px; color: var(--text-2); line-height: 1.35; }
 .ref-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--card-2); display: grid; place-items: center; color: var(--accent); flex: none; }
 :root.light .ref-ic { color: var(--mark); }
+
+/* ===== вкладки клиента ===== */
+.app-shell .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--line); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+.tabbar-in { display: flex; width: 100%; max-width: 520px; }
+.tabbar button { flex: 1; display: grid; justify-items: center; gap: 3px; padding: 6px 0 4px; font-size: 11px; font-weight: 600; color: var(--text-2); border-radius: 12px; }
+.tabbar button .ic { width: 24px; height: 24px; }
+.tabbar button.on { color: var(--text); }
+.tabbar button.on .ic { color: var(--accent); }
+:root.light .tabbar button.on .ic { color: var(--mark); }
+.page-title { font-size: 28px; font-weight: 800; letter-spacing: -.03em; margin: 8px 0 14px; }
+
+/* приветствие */
+.hello { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.ava { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--card); display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+.hello .tx { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.hello .tx small { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.hello .tx b { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brandmark { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 4px; border-radius: 99px; background: var(--card); font-weight: 700; font-size: 13px; flex: none; }
+.brandmark .mark, .brandmark img { width: 28px; height: 28px; border-radius: 50%; font-size: 13px; }
+
+/* главная карточка подписки */
+.hero { position: relative; overflow: hidden; }
+.hero.live::before { content: ""; position: absolute; right: -90px; top: -110px; width: 260px; height: 260px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 0, transparent 68%); pointer-events: none; }
+.hero > * { position: relative; }
+.period { height: 6px; border-radius: 3px; background: var(--card-2); margin-top: 16px; overflow: hidden; }
+.period i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .period i { animation: grow 1s var(--ease) both; } @keyframes grow { from { width: 0 !important; } } }
+.tools.four { grid-template-columns: repeat(4, 1fr); }
+.tools.four .tool { font-size: 12px; padding: 12px 2px; }
+.btn .ic { width: 20px; height: 20px; }
+
+/* витрина лицензий */
+.store-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 2px solid var(--accent); }
+.store-card .tx { flex: 1; display: grid; gap: 2px; }
+.store-card small { color: var(--text-2); font-size: 12px; font-weight: 600; }
+.store-card b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.store-card .tx span { color: var(--text-2); font-size: 13px; }
+.lic-key + .lic-key { margin-top: 8px; }
+
+/* друзья */
+.friends-hero { display: flex; align-items: center; gap: 16px; background: var(--accent); color: var(--on-accent); }
+.friends-hero b { font-size: 52px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.friends-hero p { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.stats3 .card { padding: 14px 12px; display: grid; gap: 2px; }
+.stats3 b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats3 span { font-size: 12px; color: var(--text-2); }
+.rise > .card + .card, .rise > .card + .steps, .rise > .card.list { margin-top: 12px; }
+
+/* профиль */
+.balance-card b { display: block; font-size: 44px; font-weight: 800; letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.center-text { text-align: center; }
+
+/* липкая оплата во вкладке «Тарифы» — над нижним меню */
+.sheet-foot.in-page { bottom: calc(64px + env(safe-area-inset-bottom)); margin: 16px -16px 0; padding: 12px 16px; border-radius: 16px 16px 0 0; }
+.limit-banner { display: grid; gap: 6px; margin-top: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--card); border: 2px solid var(--warn); }
+.limit-banner.full { border-color: var(--bad); }
+.limit-banner span { color: var(--text-2); font-size: 14px; }
+.limit-banner .btn { justify-self: start; margin-top: 4px; }

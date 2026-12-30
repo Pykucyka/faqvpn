@@ -2,7 +2,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import config, core, db, panels, payments, settings
+from fastapi import Request
+
+from .. import config, core, db, license, panels, payments, settings
 from .deps import fresh_user, tg_user
 
 router = APIRouter(prefix="/api/app")
@@ -54,6 +56,10 @@ async def me(user: dict = Depends(tg_user)):
         "sub": st, "settings": public_settings(s), "apps": apps, "plans": plans,
         "methods": await payments.enabled(), "bot": bot, "admin": core.is_admin(user["id"]),
         "demo": config.DEMO_MODE,
+        "store": {"plans": license.public_plans(), "free_limit": license.FREE_LIMIT,
+                  "methods": [{"id": "stars", "title": "Telegram Stars"}] + ([{"id": "demo", "title": "Тест"}] if core.is_admin(user["id"]) else []),
+                  "mine": await db.all("SELECT key, plan, expires_at, bot_username, status FROM licenses WHERE owner_id=? "
+                                       "ORDER BY created_at DESC", user["id"])} if license.SERVER else None,
     }
 
 
@@ -79,7 +85,8 @@ async def promo(body: PromoIn, user: dict = Depends(tg_user)):
 
 
 class CheckoutIn(BaseModel):
-    kind: str = "plan"          # plan | topup
+    kind: str = "plan"          # plan | topup | license
+    license_plan: str = ""      # month | year | lifetime
     plan_id: int | None = None
     amount: int = 0             # для topup
     method: str
@@ -89,6 +96,22 @@ class CheckoutIn(BaseModel):
 @router.post("/checkout")
 async def checkout(body: CheckoutIn, user: dict = Depends(tg_user)):
     s = await settings.get()
+    if body.kind == "license":
+        if not license.SERVER or body.license_plan not in license.PLANS:
+            raise HTTPException(404, "Лицензии здесь не продаются")
+        if body.method != "stars" and not (body.method == "demo" and core.is_admin(user["id"])):
+            raise HTTPException(400, "Лицензия оплачивается через Telegram Stars")
+        amount = license.plan_price(body.license_plan)
+        pid = await core.create_payment(user["id"], amount, body.method, f"lic_{body.license_plan}")
+        try:
+            res = await payments.create(body.method, pid, amount, f"FAQ VPN — {license.PLANS[body.license_plan]['title']}", force=True)
+        except payments.PayError as e:
+            await db.run("UPDATE payments SET status='failed' WHERE id=?", pid)
+            raise HTTPException(400, str(e)) from e
+        return {"payment_id": pid, "amount": amount, **res}
+    if body.kind == "plan" and not await core.last_sub(user["id"]) and not await license.can_accept_new_client():
+        await core.notify_limit()
+        raise HTTPException(400, core.LIMIT_TEXT)
     if body.kind == "plan":
         plan = await db.one("SELECT * FROM plans WHERE id=? AND active=1", body.plan_id)
         if not plan:
@@ -106,6 +129,8 @@ async def checkout(body: CheckoutIn, user: dict = Depends(tg_user)):
         amount, promo_row, plan, title = body.amount, None, None, f"{s['brand']}: пополнение баланса"
     if body.method == "demo" and not (config.DEMO_MODE or core.is_admin(user["id"])):
         raise HTTPException(403, "Тестовая оплата выключена")
+    if config.DEMO_MODE and license.SERVER and body.method != "demo":
+        raise HTTPException(400, "Это демо — ключи VPN здесь ненастоящие, оплата только тестовая")
     if promo_row and not await core.use_promo(promo_row["code"], user["id"]):
         raise HTTPException(400, "Промокод уже использован")
     pid = await core.create_payment(user["id"], amount, body.method, body.kind, plan["id"] if plan else None,
@@ -181,7 +206,10 @@ async def ref(user: dict = Depends(tg_user)):
     invited = await db.val("SELECT COUNT(*) FROM users WHERE ref_by=?", u["id"])
     paid = await db.val("SELECT COUNT(DISTINCT p.user_id) FROM payments p JOIN users x ON x.id=p.user_id "
                         "WHERE x.ref_by=? AND p.status='paid' AND p.method!='balance'", u["id"])
-    return {"invited": invited, "paid": paid}
+    spent = await db.val("SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN users x ON x.id=p.user_id "
+                         "WHERE x.ref_by=? AND p.status='paid' AND p.method!='balance' AND p.kind NOT LIKE 'lic_%'", u["id"])
+    s = await settings.get()
+    return {"invited": invited, "paid": paid, "earned": spent * s["ref_percent"] // 100}
 
 
 @router.get("/docs/{name}")
@@ -190,3 +218,24 @@ async def docs(name: str):
     if name not in s["docs"]:
         raise HTTPException(404)
     return {"html": s["docs"][name]}
+
+
+# ---------- сервер лицензий ----------
+public = APIRouter()
+_hits: dict = {}
+
+
+@public.post("/api/license/check")
+async def license_check(request: Request):
+    if not license.SERVER:
+        raise HTTPException(404)
+    ip = request.client.host if request.client else "?"
+    now = db.now()
+    _hits[ip] = [t for t in _hits.get(ip, []) if now - t < 60] + [now]
+    if len(_hits[ip]) > 20:
+        raise HTTPException(429, "Слишком часто")
+    try:
+        body = await request.json()
+    except ValueError as e:
+        raise HTTPException(400) from e
+    return await license.answer(body if isinstance(body, dict) else {})

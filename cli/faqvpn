@@ -237,7 +237,12 @@ cmd_install() {
       warn "$domain сейчас указывает на: ${res:-никуда}. Сертификат не выпустится, пока DNS не обновится."
       [ "$(ask "Продолжить всё равно? (да/нет)" нет)" = да ] && break
     done
+    step "Лицензия"
+    say " Бесплатно — до 50 активных клиентов. Ключ Pro снимает лимит: ${B}t.me/FAQvpnbot?start=license${N}"
+    local lkey; lkey=$(ask "Ключ лицензии (Enter — бесплатный тариф)" | tr 'a-z' 'A-Z')
+    [[ -z "$lkey" || "$lkey" =~ ^FAQ(-[0-9A-F]{5}){4}$ ]] || { warn "Ключ не похож на FAQ-XXXXX-…, пропускаю — его можно ввести потом в админке"; lkey=""; }
     cp "$DIR/.env.example" "$ENV"; chmod 600 "$ENV"
+    [ -n "$lkey" ] && envset LICENSE_KEY "$lkey"
     envset BOT_TOKEN "$token"; envset ADMIN_IDS "$admin"; envset DOMAIN "$domain"
     envset PUBLIC_URL "https://$domain"; envset SECRET "$(openssl rand -hex 24)"
   fi

@@ -35,9 +35,10 @@ async def bot_username() -> str:
     return me.get("username", "")
 
 
-async def create(method: str, payment_id: int, amount: int, title: str) -> dict:
+async def create(method: str, payment_id: int, amount: int, title: str, force: bool = False) -> dict:
+    """force — для лицензий на сервере лицензий: Stars работают без настройки кассы."""
     c = (await conf()).get(method, {})
-    if not c.get("enabled"):
+    if not c.get("enabled") and not (force and method == "stars"):
         raise PayError("способ оплаты выключен")
     if method == "stars":
         s = await settings.get()

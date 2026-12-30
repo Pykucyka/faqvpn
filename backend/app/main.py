@@ -43,6 +43,8 @@ async def lifespan(app: FastAPI):
         except Exception:
             log.exception("bot setup failed")
     tasks.append(asyncio.create_task(scheduler.loop()))
+    from . import license
+    tasks.append(asyncio.create_task(license.loop()))
     if config.BOT_TOKEN:
         from . import announce, updates
         tasks.append(asyncio.create_task(updates.report_after_restart()))
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(app_api.router)
+app.include_router(app_api.public)
 app.include_router(admin_api.router)
 app.include_router(hooks.router)
 app.mount("/media", StaticFiles(directory=config.MEDIA_DIR), name="media")
