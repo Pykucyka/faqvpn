@@ -117,3 +117,28 @@ export function Meter({ used, limit, n = 24 }) {
   const on = limit ? Math.min(n, Math.round((used / limit) * n)) : 0;
   return <div class="meter" aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} class={i < on ? "on" : ""} />)}</div>;
 }
+
+/* Плюшевые переиспользуемые компоненты (soft-craft) */
+export function PlushButton({ primary, ghost, big, small, danger, link, furry, icon, onClick, disabled, style, children }) {
+  const cls = ["btn", primary && "primary", ghost && "ghost", big && "big", small && "small",
+    danger && "danger", link && "link", furry && "furry"].filter(Boolean).join(" ");
+  return (
+    <button class={cls} onClick={onClick} disabled={disabled} style={style}>
+      {icon && <Icon name={icon} size={big ? 20 : 18} cls="" />}{children}
+    </button>
+  );
+}
+
+export function FurryBadge({ tone = "ok", children }) {
+  return <span class={`pill ${tone} furry`}>{children}</span>;
+}
+
+export function TicketCard({ title, text, action = "Смотреть", onClick }) {
+  return (
+    <button class="ticket rise" onClick={onClick}>
+      <span class="ticket-stub furry" aria-hidden="true" />
+      <span class="tx"><b>{title}</b>{text && <small>{text}</small>}</span>
+      <span class="ticket-go">{action}</span>
+    </button>
+  );
+}

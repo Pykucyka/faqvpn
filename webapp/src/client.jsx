@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
 import { api, cleanHtml, copy, fdate, fdt, gb, haptic, money, openLink, platform, plural, say, tg } from "./api.js";
-import { Icon, Item, Meter, Seg, Sheet } from "./ui.jsx";
+import { FurryBadge, Icon, Item, Meter, PlushButton, Seg, Sheet, TicketCard } from "./ui.jsx";
 
 const PLATFORMS = [["ios", "iPhone"], ["android", "Android"], ["windows", "Windows"], ["macos", "Mac"], ["linux", "Linux"]];
 
@@ -84,15 +84,15 @@ function Home({ me, reload, go, setSheet }) {
         <section class={`card hero rise${active ? " live" : ""}`}>
           <div class="sub-top">
             <span class="sub-name">{sub.plan || "Подписка"}</span>
-            {pill && <span class={`pill ${pill[0]}${active ? " furry" : ""}`}>{pill[1]}</span>}
+            {pill && (active ? <FurryBadge tone={pill[0]}>{pill[1]}</FurryBadge> : <span class={`pill ${pill[0]}`}>{pill[1]}</span>)}
           </div>
           <div class="sub-days"><b>{active ? left : 0}</b><span>{plural(active ? left : 0, "день", "дня", "дней")}</span></div>
           <div class="period" aria-hidden="true"><i style={{ width: `${frac * 100}%` }} /></div>
           <p class="sub-date">{active ? `Действует до ${sub.expire_date}` : `Отключена ${sub.expire_date}. Продли — и всё снова заработает.`}</p>
           {active && sub.limit > 0 && <p class="fine">Трафик: {gb(sub.used)} из {gb(sub.limit)}</p>}
           <div class="sub-actions">
-            {active ? <button class="btn primary big furry" onClick={() => go("connect")}><Icon name="bolt" size={20} cls="" />Подключить</button>
-              : <button class="btn primary big" onClick={() => go("plans")}>Продлить подписку</button>}
+            {active ? <PlushButton primary big furry icon="bolt" onClick={() => go("connect")}>Подключить</PlushButton>
+              : <PlushButton primary big onClick={() => go("plans")}>Продлить подписку</PlushButton>}
           </div>
           {active && (
             <div class="tools four">
@@ -113,7 +113,7 @@ function Home({ me, reload, go, setSheet }) {
             <div><b>∞</b><span>скорость</span></div>
             <div><b>{me.plans[0]?.devices || 3}</b><span>устройства</span></div>
           </div>
-          <button class="btn primary big" onClick={trial}>Включить пробный период</button>
+          <PlushButton primary big furry onClick={trial}>Включить пробный период</PlushButton>
           <button class="btn link" onClick={() => go("plans")}>Сразу выбрать тариф</button>
         </section>
       ) : (
@@ -133,11 +133,7 @@ function Home({ me, reload, go, setSheet }) {
       )}
 
       {s.home_banner?.enabled && s.home_banner.title && (
-        <button class="ticket rise" onClick={() => go(s.home_banner.action || "plans")}>
-          <span class="ticket-stub furry" aria-hidden="true" />
-          <span class="tx"><b>{s.home_banner.title}</b>{s.home_banner.text && <small>{s.home_banner.text}</small>}</span>
-          <span class="ticket-go">{s.home_banner.button || "Смотреть"}</span>
-        </button>
+<TicketCard title={s.home_banner.title} text={s.home_banner.text} action={s.home_banner.button || "Смотреть"} onClick={() => go(s.home_banner.action || "plans")} />
       )}
 
 
@@ -206,7 +202,7 @@ function Profile({ me, go }) {
           <div class="wallet-cell">
             <span class="wallet-l">{active ? "Подписка" : "Нет подписки"}</span>
             <b class="wallet-v">{active ? sub.days_left : "—"}<i>{active ? " " + plural(sub.days_left, "день", "дня", "дней") : ""}</i></b>
-            <button class="btn small primary furry" onClick={() => go(active ? "connect" : "plans")}>{active ? "Подключить" : "Тариф"}</button>
+            <PlushButton small primary furry onClick={() => go(active ? "connect" : "plans")}>{active ? "Подключить" : "Тариф"}</PlushButton>
           </div>
         </div>
       </section>
@@ -496,9 +492,9 @@ function Plans({ me, reload, done, page }) {
       <Methods me={me} value={method} onChange={setMethod} allowBalance price={price} />
       {err && <p class="err">{err}</p>}
       <div class={page ? "sheet-foot in-page" : "sheet-foot"}>
-        <button class="btn primary big" disabled={busy || !plan || !method} onClick={buy}>
+        <PlushButton primary big furry disabled={busy || !plan || !method} onClick={buy}>
           {busy ? "Создаю счёт…" : `Оплатить ${money(price, cur)}`}
-        </button>
+        </PlushButton>
         <p class="fine" style="text-align:center">{plan ? `${plan.name} · дни добавятся сразу после оплаты` : ""}</p>
       </div>
     </>
