@@ -415,8 +415,7 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 /* мягкая глубина карточек и кнопок */
 .card { box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 8px 24px -16px rgba(0,0,0,.4); }
 :root.light .card { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 10px 30px -20px rgba(16,24,40,.18); }
-.btn.primary { box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
-.btn.primary:active { box-shadow: none; }
+.btn.primary:active { transform: scale(.98); }
 
 /* крупное число дней — с мягким градиентом акцента */
 .sub-days b { background: linear-gradient(180deg, var(--text) 0%, color-mix(in srgb, var(--text) 62%, var(--accent)) 115%);
@@ -518,3 +517,53 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 
 .support-row { display: flex; align-items: center; gap: 12px; text-align: left; }
 .support-row .tx { flex: 1; } .support-row .tx b { display: block; font-weight: 600; } .support-row .tx small { color: var(--text-2); font-size: 13px; }
+
+/* ===================== ВОЗДУШНЫЙ ПРЕМИУМ-ПРОХОД (0.13) ===================== */
+/* Больше воздуха: шире поля, крупнее заголовки, меньше вложенных плашек */
+.page { gap: 16px; padding-left: 20px; padding-right: 20px; }
+.card { padding: 22px; border-radius: 24px; box-shadow: none; border: 1px solid var(--line); }
+:root.light .card { box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.rev-hero { padding: 22px; border-radius: 24px; box-shadow: none; border: 1px solid var(--line); }
+
+/* Кнопки спокойнее, без свечения */
+.btn { min-height: 48px; border-radius: 14px; font-weight: 600; }
+.btn.big { min-height: 54px; font-size: 16px; border-radius: 16px; }
+.btn.primary { box-shadow: none; }
+
+/* Шторка: больше воздуха сверху и по краям */
+.sheet { padding: 8px 20px calc(28px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; }
+.grab { margin: 6px auto 16px; }
+.sheet h2 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; margin: 2px 44px 4px 0; }
+.sheet .sub { margin-bottom: 22px; font-size: 15px; }
+.sheet h3 { font-size: 13px; margin: 26px 0 12px; letter-spacing: .01em; }
+.sheet-x { top: 10px; width: 34px; height: 34px; background: var(--card); }
+
+/* Сегменты платформ — легче и крупнее */
+.seg { gap: 8px; }
+.seg button { height: 40px; padding: 0 18px; font-size: 15px; background: var(--card); }
+
+/* Шаги подключения: без тяжёлых плашек — тонкие разделители, обведённые номера */
+.steps { gap: 0; margin-top: 10px; }
+.step { background: none; border-radius: 0; padding: 22px 0; grid-template-columns: 30px 1fr; gap: 16px; }
+.step + .step { border-top: 1px solid var(--line); }
+.step::before { width: 28px; height: 28px; background: none; border: 1.5px solid var(--accent); color: var(--accent); font-size: 13px; font-weight: 700; }
+:root.light .step::before { border-color: var(--mark); color: var(--mark); }
+.step b { font-size: 17px; margin: 3px 0 14px; }
+.step .muted { font-size: 15px; line-height: 1.5; }
+
+/* Рекомендуемое приложение — лёгкая строка, без коробки в коробке */
+.app-hero { background: none; padding: 0; gap: 14px; margin-bottom: 14px; }
+.app-hero .tx b { font-size: 18px; }
+.app-chips { gap: 8px; margin-top: 12px; }
+.app-chip { height: 42px; padding: 0 16px 0 7px; background: var(--card); border: 1px solid var(--line); }
+.fine { margin-top: 14px; }
+
+/* Способы оплаты и тарифы — просторнее */
+.method, .plan { padding: 16px 18px; border-radius: 18px; }
+.methods, .plans { gap: 10px; }
+
+/* Липкая кнопка оплаты — воздушнее */
+.sheet-foot { margin: 22px -20px calc(-28px - env(safe-area-inset-bottom)); padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); }
+
+/* QR крупнее и по центру с воздухом */
+.qr { width: 240px; margin: 16px auto 0; padding: 16px; border-radius: 20px; }
