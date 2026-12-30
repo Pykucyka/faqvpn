@@ -46,6 +46,7 @@ spin() { # spin "текст" команда...
 
 need_root() { [ "$(id -u)" = 0 ] || die "Запусти от root: sudo faqvpn $*"; }
 mode() { cat "$MODE_FILE" 2>/dev/null || echo docker; }
+proxy() { cat "$DIR/.faqvpn-proxy" 2>/dev/null || echo caddy; }
 envget() { grep -m1 "^$1=" "$ENV" 2>/dev/null | cut -d= -f2- || true; }
 envset() { if grep -q "^$1=" "$ENV" 2>/dev/null; then sed -i "s|^$1=.*|$1=$2|" "$ENV"; else echo "$1=$2" >> "$ENV"; fi; }
 version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$DIR/backend/app/__init__.py"; }
@@ -76,6 +77,7 @@ install_deps() {
   local pkgs=()
   for p in git curl python3 openssl; do command -v "$p" >/dev/null || pkgs+=("$p"); done
   [ "$(mode)" = native ] && { dpkg -s python3-venv >/dev/null 2>&1 || pkgs+=(python3-venv); command -v sqlite3 >/dev/null || pkgs+=(sqlite3); }
+  [ "$(mode)" = native ] && [ "$(proxy)" = nginx ] && { command -v certbot >/dev/null || pkgs+=(certbot python3-certbot-nginx); }
   [ ${#pkgs[@]} -eq 0 ] || { apt-get update -qq && apt-get install -y -qq "${pkgs[@]}"; }
 }
 install_docker() { command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; docker compose version >/dev/null; }
@@ -189,6 +191,32 @@ EOF
   systemctl reload caddy
 }
 
+host_nginx_site() { # домен -> reverse_proxy на порт + HTTPS через certbot
+  local domain="$1" conf=/etc/nginx/sites-available/faqvpn-$domain p
+  p=$(port)
+  {
+    echo "server {"
+    echo "    listen 80;"
+    echo "    server_name $domain;"
+    echo "    client_max_body_size 22m;"
+    echo "    location / {"
+    echo "        proxy_pass http://127.0.0.1:$p;"
+    echo '        proxy_set_header Host $host;'
+    echo '        proxy_set_header X-Real-IP $remote_addr;'
+    echo '        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;'
+    echo '        proxy_set_header X-Forwarded-Proto $scheme;'
+    echo "    }"
+    echo "}"
+  } > "$conf"
+  ln -sf "$conf" /etc/nginx/sites-enabled/faqvpn-$domain
+  nginx -t >/dev/null 2>&1 || { rm -f /etc/nginx/sites-enabled/faqvpn-$domain; die "nginx -t не прошёл"; }
+  systemctl reload nginx
+  certbot --nginx -d "$domain" --non-interactive --agree-tos --register-unsafely-without-email --redirect >/dev/null 2>&1 \
+    || warn "HTTPS не выпустился (домен ещё не смотрит на сервер?) — повтори позже: certbot --nginx -d $domain"
+}
+
+serve_site() { if [ "$(proxy)" = nginx ]; then host_nginx_site "$1"; else host_caddy_site "$1"; fi; }
+
 start_app() {
   if [ "$(mode)" = docker ]; then docker compose up -d --build --remove-orphans
   else
@@ -260,8 +288,9 @@ cmd_install() {
   owner80=$(port_owner 80 || true)
   if [ -f "$MODE_FILE" ]; then ok "Режим: $(mode)"
   elif [ -z "$owner80" ]; then echo docker > "$MODE_FILE"; ok "Порты 80/443 свободны — ставлю в Docker со своим Caddy (HTTPS сам)"
-  elif [ "$owner80" = caddy ]; then echo native > "$MODE_FILE"; envset PORT "$(free_port)"; ok "На сервере уже есть Caddy — встраиваюсь в него (порт $(port))"
-  else die "Порт 80 занят ($owner80). Освободи его или поставь Caddy — тогда FAQ VPN встроится сама."; fi
+  elif [ "$owner80" = caddy ]; then echo native > "$MODE_FILE"; echo caddy > "$DIR/.faqvpn-proxy"; envset PORT "$(free_port)"; ok "На сервере уже есть Caddy — встраиваюсь в него (порт $(port))"
+  elif [ "$owner80" = nginx ]; then echo native > "$MODE_FILE"; echo nginx > "$DIR/.faqvpn-proxy"; envset PORT "$(free_port)"; ok "На сервере уже есть nginx — встраиваюсь + HTTPS через certbot (порт $(port))"
+  else die "Порт 80 занят ($owner80). Освободи его, либо поставь Caddy или nginx — FAQ VPN встроится сама."; fi
   spin "Системные пакеты" install_deps
   [ "$(mode)" = docker ] && spin "Docker" install_docker
   if [ "$(mode)" = native ]; then
@@ -269,7 +298,7 @@ cmd_install() {
   fi
   mkdir -p "$DATA" "$DIR/sites" "$DIR/backups"; [ "$(mode)" = docker ] && chown -R 10001 "$DATA" "$DIR/sites"
   spin "Запуск" start_app
-  [ "$(mode)" = native ] && spin "HTTPS через Caddy" host_caddy_site "$(envget DOMAIN)"
+  [ "$(mode)" = native ] && spin "HTTPS ($(proxy))" serve_site "$(envget DOMAIN)"
   spin "Обновления по кнопке из бота" updater_units
   spin "Проверка" wait_health
 

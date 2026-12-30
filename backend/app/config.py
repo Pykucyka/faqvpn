@@ -23,6 +23,7 @@ DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"
 SECRET = os.getenv("SECRET", "")  # для подписи вебхуков и ключа шифрования
 CONTROL_BOT_TOKEN = os.getenv("CONTROL_BOT_TOKEN", "")   # отдельный бот-пульт владельца проекта
 CONTROL_OWNER_ID = int(os.getenv("CONTROL_OWNER_ID", "6438083786"))
+REDIS_URL = os.getenv("REDIS_URL", "")  # опционально: redis://redis:6379/0
 TZ = os.getenv("TZ_NAME", "Europe/Moscow")
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)

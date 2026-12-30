@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi.responses import FileResponse
 
-from .. import config, core, db, license, panels, payments, settings, tg
+from .. import cache, config, core, db, license, panels, payments, settings, tg
 from .deps import fresh_user, tg_user
 
 router = APIRouter(prefix="/api/app")
@@ -235,7 +235,6 @@ async def docs(name: str):
 
 # ---------- сервер лицензий ----------
 public = APIRouter()
-_hits: dict = {}
 
 
 @public.post("/api/license/free")
@@ -272,9 +271,7 @@ async def license_check(request: Request):
     if not license.SERVER:
         raise HTTPException(404)
     ip = request.client.host if request.client else "?"
-    now = db.now()
-    _hits[ip] = [t for t in _hits.get(ip, []) if now - t < 60] + [now]
-    if len(_hits[ip]) > 20:
+    if await cache.hit(f"lic:{ip}", 60, 20):
         raise HTTPException(429, "Слишком часто")
     try:
         body = await request.json()

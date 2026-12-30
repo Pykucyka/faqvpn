@@ -492,3 +492,16 @@ async def test_free_key_limit_enforced_pro_unlimited(lic_keys, monkeypatch):
     assert await lic_keys.can_accept_new_client()   # 0 клиентов < 1
     await mk(950); await core.grant(950, 5)
     assert not await lic_keys.can_accept_new_client()   # достигнут лимит 1
+
+
+async def test_cache_fallback_without_redis(monkeypatch):
+    from app import cache, config as cfg
+    monkeypatch.setattr(cfg, "REDIS_URL", "")
+    assert not await cache.ping()
+    # rate limit в памяти: 3 попадания при лимите 2
+    monkeypatch.setattr(cache, "_mem", {})
+    assert not await cache.hit("k", 60, 2)
+    assert not await cache.hit("k", 60, 2)
+    assert await cache.hit("k", 60, 2)
+    await cache.set("x", "v", 60)
+    assert await cache.get("x") == "v"
