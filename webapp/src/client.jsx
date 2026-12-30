@@ -184,26 +184,49 @@ function Friends({ me }) {
 
 function Profile({ me, go }) {
   const s = me.settings, sec = s.theme.sections || {};
+  const sub = me.sub, active = sub.status === "active";
+  const tgUser = tg?.initDataUnsafe?.user || {};
   return (
-    <div class="rise">
-      <h1 class="page-title">Профиль</h1>
-      <section class="card balance-card">
-        <span class="sub-name">Баланс</span>
-        <b>{money(me.user.balance, s.currency)}</b>
-        <div class="row2 mt"><button class="btn primary" onClick={() => go("topup")}>Пополнить</button><button class="btn" onClick={() => go("history")}>История</button></div>
-      </section>
-      <div class="card list">
-        {me.sub.status === "active" && sec.devices && <Item icon="phone" title="Устройства" val={`до ${me.sub.devices || "∞"}`} onClick={() => go("devices")} />}
-        {sec.promo && <Item icon="ticket" title="Промокод" onClick={() => go("promo")} />}
-        <Item icon="receipt" title="История оплат" onClick={() => go("history")} />
+    <div class="rise profile">
+      <header class="prof-head">
+        {tgUser.photo_url ? <img class="ava big" src={tgUser.photo_url} alt="" /> : <span class="ava big">{(me.user.name || "Д")[0]}</span>}
+        <div class="tx"><b>{me.user.name || "Профиль"}</b><small>{me.user.username ? `@${me.user.username}` : `ID ${me.user.id}`}</small></div>
+      </header>
+
+      {/* Два больших баннера: баланс и подписка */}
+      <div class="banners">
+        <button class="banner accent" onClick={() => go("topup")}>
+          <span class="banner-ic"><Icon name="wallet" size={22} cls="" /></span>
+          <span class="banner-v">{money(me.user.balance, s.currency)}</span>
+          <span class="banner-l">Баланс</span>
+          <span class="banner-cta">Пополнить</span>
+        </button>
+        <button class="banner" onClick={() => go(active ? "connect" : "plans")}>
+          <span class="banner-ic"><Icon name="bolt" size={22} cls="" /></span>
+          <span class="banner-v">{active ? sub.days_left : "—"}{active && <i>{plural(sub.days_left, "день", "дня", "дней")}</i>}</span>
+          <span class="banner-l">{active ? "Подписка" : "Нет подписки"}</span>
+          <span class="banner-cta">{active ? "Подключить" : "Выбрать тариф"}</span>
+        </button>
       </div>
-      <div class="card list">
-        {sec.status && s.status_page?.length > 0 && <Item icon="server" title="Статус серверов" onClick={() => go("status")} />}
-        {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
-        {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
-        {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
+
+      {/* Плитки действий в две колонки */}
+      <div class="tiles">
+        {active && sec.devices && <button class="tile" onClick={() => go("devices")}><Icon name="phone" /><b>Устройства</b><small>до {sub.devices || "∞"}</small></button>}
+        {sec.promo && <button class="tile" onClick={() => go("promo")}><Icon name="ticket" /><b>Промокод</b><small>ввести код</small></button>}
+        <button class="tile" onClick={() => go("history")}><Icon name="receipt" /><b>История</b><small>оплаты</small></button>
+        {s.ref_enabled && sec.referral && <button class="tile" onClick={() => go("friends")}><Icon name="users" /><b>Друзья</b><small>{s.ref_percent}% на баланс</small></button>}
+        {sec.status && s.status_page?.length > 0 && <button class="tile" onClick={() => go("status")}><Icon name="server" /><b>Серверы</b><small>статус</small></button>}
+        {sec.docs && <button class="tile" onClick={() => go("docs")}><Icon name="doc" /><b>Документы</b><small>соглашение</small></button>}
       </div>
-      <p class="fine center-text">ID {me.user.id}</p>
+
+      {/* Поддержка — широкой строкой */}
+      {sec.support && <button class="card support-row" onClick={() => openLink(s.support_url)}>
+        <span class="banner-ic"><Icon name="chat" size={20} cls="" /></span>
+        <span class="tx"><b>Поддержка</b><small>Ответим в Telegram</small></span>
+        <Icon name="chev" size={18} cls="chev" />
+      </button>}
+      {me.admin && <button class="btn link mt" onClick={() => (location.search = "?open=admin")}>Открыть админку</button>}
+      <p class="fine center-text">{s.brand} · ID {me.user.id}</p>
     </div>
   );
 }
