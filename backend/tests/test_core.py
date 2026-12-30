@@ -474,10 +474,11 @@ async def test_free_key_and_gated_download(lic_keys, monkeypatch, client, tmp_pa
     tok = lic_keys.verify(await lic_keys.answer({"key": key, "bot_id": 55}))
     assert tok["valid"] and tok["plan"] == "free" and tok["limit"] == 50
     # скачать сборку можно по валидному ключу, по мусорному — нет
-    assert (await client.get(f"/api/dist/{key}/faqvpn-latest.tar.gz")).status_code == 200
-    assert (await client.get("/api/dist/FAQ-00000-00000-00000-00000/faqvpn-latest.tar.gz")).status_code == 403
+    assert (await client.get("/api/dist/faqvpn-latest.tar.gz", headers={"X-License-Key": key})).status_code == 200
+    assert (await client.get("/api/dist/faqvpn-latest.tar.gz", headers={"X-License-Key": "FAQ-00000-00000-00000-00000"})).status_code == 403
+    assert (await client.get("/api/dist/faqvpn-latest.tar.gz")).status_code == 403
     # обход пути запрещён
-    assert (await client.get(f"/api/dist/{key}/..%2f..%2fetc%2fpasswd")).status_code in (400, 404)
+    assert (await client.get("/api/dist/..%2f..%2fetc%2fpasswd", headers={"X-License-Key": key})).status_code in (400, 404)
 
 
 async def test_free_key_limit_enforced_pro_unlimited(lic_keys, monkeypatch):

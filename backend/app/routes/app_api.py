@@ -250,19 +250,20 @@ async def license_free(request: Request):
     return {"key": lic["key"], "plan": lic["plan"]}
 
 
-@public.get("/api/dist/{key}/{name}")
-async def dist(key: str, name: str):
-    """Отдать сборку только по валидному ключу. Иначе 403 — без ключа кода не получить."""
+@public.get("/api/dist/{name}")
+async def dist(name: str, request: Request):
+    """Отдать сборку только по валидному ключу (в заголовке X-License-Key, не в URL). Иначе 403."""
     if not license.SERVER:
         raise HTTPException(404)
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or ".." in name:
         raise HTTPException(400)
+    key = request.headers.get("x-license-key", "").strip().upper()
     if not await license.key_can_download(key):
         raise HTTPException(403, "Нужен действующий ключ FAQ VPN")
     path = Path(license.DIST_DIR) / name
     if not path.is_file():
         raise HTTPException(404, "Сборка не найдена")
-    await db.run("UPDATE licenses SET last_check=? WHERE key=?", db.now(), key.strip().upper())
+    await db.run("UPDATE licenses SET last_check=? WHERE key=?", db.now(), key)
     return FileResponse(path, filename=name)
 
 
