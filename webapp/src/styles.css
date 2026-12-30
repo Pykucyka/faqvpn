@@ -2,21 +2,27 @@
 @import "@fontsource-variable/manrope";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource/pixelify-sans/cyrillic.css";
+@import "@fontsource/pixelify-sans/latin.css";
 
 :root {
-  /* Чистая тёмная база — холодный графит */
-  --bg: #0e1013; --bg-2: #0a0b0e;
-  --card: #181b20; --card-2: #232830; --line: rgba(237,241,244,.07); --line-2: rgba(237,241,244,.14);
-  --text: #edf1f4; --text-2: #9aa3af;
-  /* Один уверенный акцент — свежая зелень, не кислота */
-  --accent: #7fe081; --accent-2: #5fc96a; --accent-deep: #3e8c49; --on-accent: #06230f;
-  --cream: #f4f7f9; --terra: #ff9270; --sage: #8fd59a;
+  /* RETRO WEB 90s — индиго + оранжевый + бирюза, пиксель */
+  --bg: #231b45; --bg-2: #1a1338;
+  --card: #2c2359; --card-2: #372d6b; --line: rgba(244,236,216,.12); --line-2: rgba(244,236,216,.24);
+  --text: #f4ecd8; --text-2: #b0a6d6;
+  /* Главный акцент — тёплый оранжевый */
+  --accent: #f3863d; --accent-2: #e3702a; --accent-deep: #b5531a; --on-accent: #2a1406;
+  --teal: #46b8a6; --purple: #6a4fa0;
+  --cream: #fff3dc; --terra: #f06a5a; --sage: #46b8a6;
   --mark: var(--accent);
-  --ok: #7fe081; --warn: #f0c355; --bad: #f1715a;
-  --r: 22px; --r-sm: 14px;
+  --ok: #46b8a6; --warn: #f3c23d; --bad: #f06a5a;
+  /* Пиксельная рамка-бевель (Win95) + жёсткая тень */
+  --bevel: inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.4);
+  --hard: 4px 4px 0 rgba(0,0,0,.35);
+  --r: 14px; --r-sm: 10px;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
   --font: "Manrope Variable", system-ui, sans-serif;
-  --display: "Space Grotesk Variable", "Manrope Variable", system-ui, sans-serif;
+  --display: "Pixelify Sans", "Space Grotesk Variable", system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Плюшевая тень: мягкая глубина + нижний бортик + внутренний блик */
   --plush: 0 1px 1px rgba(0,0,0,.3), 0 14px 30px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(242,236,225,.05);
@@ -24,9 +30,10 @@
   color-scheme: dark;
 }
 :root.light {
-  --bg: #f4f6f8; --bg-2: #eceff2; --card: #ffffff; --card-2: #f1f4f7; --line: rgba(14,16,19,.07); --line-2: rgba(14,16,19,.13);
-  --text: #121519; --text-2: #5f6773; --cream: #121519; --mark: #2f8f43;
-  --accent: #39b259; --accent-2: #2f9e4d; --on-accent: #ffffff; --ok: #2f8f43; --warn: #9a6b15; --bad: #c0432f;
+  --bg: #efe6cf; --bg-2: #e4d8ba; --card: #fff6e2; --card-2: #f4e9cd; --line: rgba(40,28,70,.14); --line-2: rgba(40,28,70,.28);
+  --text: #2a2250; --text-2: #6b5e9a; --cream: #2a2250; --mark: #c35a1c;
+  --accent: #e3702a; --accent-2: #cf5f1d; --on-accent: #fff3dc; --teal: #2a8f80; --ok: #2a8f80; --warn: #a8761a; --bad: #c0432f;
+  --bevel: inset 2px 2px 0 rgba(255,255,255,.7), inset -2px -2px 0 rgba(40,28,70,.2); --hard: 4px 4px 0 rgba(40,28,70,.25);
   --plush: 0 1px 2px rgba(60,50,30,.08), 0 16px 34px -24px rgba(60,50,30,.3), inset 0 1px 0 rgba(255,255,255,.6);
   color-scheme: light;
 }
@@ -40,8 +47,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); }
 body { font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; min-height: 100vh;
-  background-image: radial-gradient(120% 80% at 50% -12%, #15181d 0, var(--bg) 55%); }
-:root.light body { background-image: radial-gradient(120% 80% at 50% -12%, #ffffff 0, var(--bg) 55%); }
+  background-image: linear-gradient(rgba(244,236,216,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(244,236,216,.03) 1px, transparent 1px), radial-gradient(130% 90% at 50% -10%, #2d2358 0, var(--bg) 60%); background-size: 40px 40px, 40px 40px, cover; }
+:root.light body { background-image: linear-gradient(rgba(40,28,70,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(40,28,70,.04) 1px, transparent 1px), radial-gradient(130% 90% at 50% -10%, #fff6e2 0, var(--bg) 60%); background-size: 40px 40px, 40px 40px, cover; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
@@ -771,3 +778,71 @@ button.item:active { transform: scale(.99); }
 .friends-hero b { color: var(--accent); }
 :root.light .friends-hero b { color: var(--mark); }
 .friends-hero p { color: var(--text-2); }
+
+/* ===================== RETRO WEB 90s: окна, бевели, пиксель (0.19) ===================== */
+/* Пиксельный шрифт — на дисплейных заголовках, цифрах, кнопках, навигации; тексты остаются Manrope */
+.page-title, .h1, .trial-title, .sub-days b, .sub-days span, .wallet-v, .balance-card b, .rev-big, .kpi b, .mcard b,
+.live, .plan .price, .friends-hero b, .stats3 b, .ver, .version-card .ver, .big, .facts b, .brand, .brandmark,
+.btn, .seg button, .chip, .pill, .nav button, .tabbar button, .step::before, .banner-v, .offer-badge b, .ticket .tx b, .sub-name {
+  font-family: var(--display); letter-spacing: 0; }
+.sub-days b, .wallet-v, .balance-card b, .friends-hero b, .rev-big { font-weight: 700; }
+.page-title, .h1, .trial-title { font-weight: 600; letter-spacing: .01em; }
+
+/* Карточки как ретро-окна: плоский фон, бевель-рамка, жёсткая тень, пиксельные углы */
+.card, .rev-hero, .version-card, .group, .banner, .tile, .kpi, .mcard, .live, .plan, .method, .stats3 .card, .wallet, .ticket, .friends-hero {
+  background-color: var(--card); border: 2px solid var(--line-2);
+  box-shadow: var(--bevel), var(--hard); border-radius: 12px;
+}
+:root.light .card, :root.light .group, :root.light .wallet, :root.light .ticket { box-shadow: var(--bevel), var(--hard); }
+
+/* Hero-карточка подписки — «окно» с цветной шапкой-заголовком */
+.hero { padding-top: 0; overflow: hidden; }
+.hero .sub-top { margin: 0 -22px 14px; padding: 10px 14px; background: var(--purple);
+  border-bottom: 2px solid var(--line-2); align-items: center; }
+.hero .sub-name { color: var(--cream); font-family: var(--display); font-size: 14px; }
+.hero::before { content: "▪ ▪ ▪"; position: absolute; right: 14px; top: 9px; color: rgba(255,255,255,.5); font-size: 12px; letter-spacing: 2px; z-index: 2; }
+
+/* Кнопки — чанки с бевелем и жёстким сдвигом при нажатии (ретро-клик) */
+.btn { border: 2px solid var(--line-2); border-radius: 10px; box-shadow: var(--bevel), 3px 3px 0 rgba(0,0,0,.3); text-transform: none; }
+.btn:active { transform: translate(2px, 2px); box-shadow: var(--bevel); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent-deep); }
+.btn.primary:active { background: var(--accent-2); }
+.btn.ghost { background: var(--card-2); }
+.btn.link { border: 0; box-shadow: none; text-transform: none; }
+.btn.link:active { transform: none; }
+
+/* Бейдж «Активна» — пиксельная плашка бирюзой */
+.pill { border: 2px solid var(--line-2); border-radius: 8px; box-shadow: var(--bevel); }
+.pill.ok, .pill.ok.furry { background: var(--teal); color: #0d2420; }
+.pill.warn { background: var(--warn); color: #2a1e04; }
+.pill.bad { background: var(--bad); color: #2a0f0a; }
+
+/* Сегменты/чипы — пиксельные вкладки */
+.seg button, .chip { border: 2px solid var(--line-2); border-radius: 8px; box-shadow: var(--bevel); }
+.seg button.on, .chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-deep); }
+
+/* Номера шагов — пиксельные квадраты, не круги */
+.step::before { border-radius: 6px; border: 2px solid var(--accent); background: var(--card-2); color: var(--accent); }
+
+/* Нижняя навигация — ретро-панель с бевелем */
+.tabbar, .nav { background: var(--bg-2); border-top: 2px solid var(--line-2); backdrop-filter: none; }
+.tabbar button.on, .nav button.on { color: var(--accent); }
+.tabbar button.on::before { background: var(--accent); }
+
+/* Прогресс/полоса — пиксельная, бирюзовая заливка */
+.period, .meter i, .progress { border-radius: 4px; border: 2px solid var(--line-2); background: var(--bg-2); }
+.period i, .meter i.on, .progress i { background: var(--accent); border-radius: 0; }
+
+/* Купон — ретро-билет с бирюзовым корешком */
+.ticket { border-color: var(--line-2); } .ticket-stub { background: var(--accent); width: 6px; border-radius: 3px; }
+.ticket-go { color: var(--accent); font-family: var(--display); }
+
+/* Кошелёк-делитель */
+.wallet-div { background: var(--line-2); width: 2px; }
+
+/* Код/моно — ретро-терминал */
+.code { border: 2px solid var(--line-2); box-shadow: var(--bevel); color: var(--teal); background: var(--bg-2); }
+
+/* Иконки-кружки в акцент */
+.item .ic, .tool .ic, .tile .ic { color: var(--accent); }
+.ref-ic, .banner-ic { background: var(--card-2); color: var(--accent); border: 2px solid var(--line-2); box-shadow: var(--bevel); }
