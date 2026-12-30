@@ -7,28 +7,28 @@
 
 :root {
   /* RETRO WEB 90s (по референсу): тёмный индиго фон + кремовые окна + оранжевый/бирюза */
-  --bg: #171340; --bg-2: #100c30;
-  --card: #f1e6cb; --card-2: #e6d8b6;         /* кремовые панели-окна */
-  --ink: #241d4e; --ink-2: #6c6498;            /* тёмный текст внутри кремовых окон */
+  --bg: #eceef0; --bg-2: #e3e6e9;
+  --card: #ffffff; --card-2: #f2f4f6;         /* кремовые панели-окна */
+  --ink: #15181c; --ink-2: #8b929c;            /* тёмный текст внутри кремовых окон */
   --line: rgba(244,236,216,.14); --line-2: rgba(244,236,216,.26);
-  --text: #f3ecd6; --text-2: #b6abdf;          /* светлый текст на тёмном фоне */
-  --accent: #ef6c2a; --accent-2: #db5e1f; --accent-deep: #11112c; --on-accent: #1f1206;  /* оранжевый CTA */
-  --teal: #3bb6a3; --teal-ink: #16796b; --mint: #7fd6c2; --purple: #4c3d8f; --red: #e24a3c;
-  --cream: #f6edd6; --terra: #ef6c2a; --sage: #3bb6a3;
-  --mark: #c3561a;
-  --ok: #3bb6a3; --warn: #e6a62e; --bad: #e24a3c;
-  --frame: #11112c;                            /* тёмная пиксельная рамка окон */
-  --bevel: inset 2px 2px 0 rgba(255,255,255,.5), inset -2px -2px 0 rgba(40,28,70,.25);
-  --hard: 3px 3px 0 rgba(0,0,0,.45);
+  --text: #15181c; --text-2: #8b929c;
+  --accent: #16181d; --accent-2: #000000; --accent-deep: #000; --on-accent: #ffffff;  /* оранжевый CTA */
+  --teal: #2f9e74; --teal-ink: #1f7a58; --mint: #abe3c8; --mint-2: #8fd6b4; --lilac: #e4ddf4; --sun: #f6e7b8; --peach: #f6d8c3; --purple: #7c6bb0; --red: #e0624a;
+  --cream: #ffffff; --terra: #ef8a5f; --sage: #abe3c8;
+  --mark: #15181c;
+  --ok: #2f9e74; --warn: #c68a1a; --bad: #e0624a;
+  --frame: transparent;                            /* тёмная пиксельная рамка окон */
+  --bevel: none;
+  --hard: 0 1px 2px rgba(20,24,28,.05), 0 14px 30px -20px rgba(20,24,28,.22);
   --r: 14px; --r-sm: 10px;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
   --font: "Manrope Variable", system-ui, sans-serif;
-  --display: "Pixelify Sans", "Space Grotesk Variable", system-ui, sans-serif;
+  --display: "Space Grotesk Variable", "Manrope Variable", system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Плюшевая тень: мягкая глубина + нижний бортик + внутренний блик */
   --plush: 0 1px 1px rgba(0,0,0,.3), 0 14px 30px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(242,236,225,.05);
   --lip: 0 3px 0 rgba(0,0,0,.35);
-  color-scheme: dark;
+  color-scheme: light;
 }
 :root.light {
   --bg: #efe6cf; --bg-2: #e4d8ba; --card: #fff6e2; --card-2: #f4e9cd; --line: rgba(40,28,70,.14); --line-2: rgba(40,28,70,.28);
@@ -959,3 +959,99 @@ button.item:active { transform: scale(.99); }
 /* «выгода» и старая цена — чётким шрифтом, пиксель только у самой цены */
 .plan .price em, .plan .price s { font-family: var(--font); letter-spacing: 0; }
 .plan .price em { color: var(--teal-ink); font-weight: 700; font-size: 12px; }
+
+/* ===================== WALLET (светлая тема по референсу, дефолт) — 0.22 ===================== */
+body { background-image: none !important; background: var(--bg); }
+:root.light body, body { background-image: none !important; }
+
+/* Карточки — белые, мягкая тень, большие скругления, без рамок/бевелей */
+.card, .rev-hero, .version-card, .group, .banner, .tile, .kpi, .mcard, .live, .plan, .method,
+.stats3 .card, .wallet, .ticket, .friends-hero, .sheet, .srv {
+  background: var(--card); color: var(--ink); border: 0 !important;
+  --text: var(--ink); --text-2: var(--ink-2); --line: rgba(20,24,28,.07); --line-2: rgba(20,24,28,.12);
+  box-shadow: var(--hard); border-radius: 24px;
+}
+.group { overflow: hidden; } .sheet { border-radius: 28px 28px 0 0; }
+.item + .item { border-top: 1px solid rgba(20,24,28,.06); }
+.item .ic, .tool .ic, .tile .ic, .ref-ic, .chev { color: var(--ink); }
+
+/* Кнопки — чистые пилюли */
+.btn { border: 0 !important; border-radius: 999px; box-shadow: none !important; font-family: var(--font); font-weight: 700; }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:active { background: #000; }
+.btn.ghost { background: var(--card-2); color: var(--ink); }
+.btn.big { border-radius: 20px; min-height: 54px; }
+.btn.link { color: var(--ink-2); }
+
+/* Hero — чёрная акцент-карта, крупная белая цифра, мятный CTA */
+.hero { background: #16181d !important; color: #fff; }
+.hero .sub-top { background: transparent !important; border: 0 !important; margin: 0 0 4px !important; padding: 0 !important; }
+.hero .sub-name { color: rgba(255,255,255,.55); font-family: var(--font); font-weight: 600; letter-spacing: 0; font-size: 14px; }
+.hero::before { display: none !important; }
+.hero .sub-days b { color: #fff; } .hero .sub-days span { color: rgba(255,255,255,.5); }
+.hero .sub-date { color: rgba(255,255,255,.5); }
+.hero .period { background: rgba(255,255,255,.14) !important; } .hero .period i { background: var(--mint); }
+.hero .btn.primary { background: var(--mint); color: #0f2a1f; }
+.hero .tool { background: rgba(255,255,255,.08); color: #fff; } .hero .tool .ic { color: var(--mint); }
+.hero .pill.ok { background: var(--mint); color: #0f2a1f; }
+.hero .meter i { background: rgba(255,255,255,.18); } .hero .meter i.on { background: var(--mint); }
+
+/* Пилюли и бейджи */
+.pill { border: 0 !important; box-shadow: none !important; border-radius: 999px; }
+.pill.ok, .pill.ok.furry { background: var(--mint); color: #11352a; }
+.pill.warn { background: var(--sun); color: #4a3608; } .pill.bad { background: var(--peach); color: #6a2415; }
+.badge, .plan .price em { color: var(--teal-ink); } .tag.ok { background: var(--mint); color: #11352a; }
+
+/* Сегменты/чипы — мягкие пилюли */
+.seg { background: var(--card-2); } .seg button, .chip { background: var(--card-2); border: 0 !important; box-shadow: none !important; border-radius: 999px; color: var(--ink-2); }
+.seg button.on, .chip.on { background: var(--ink); color: #fff; }
+
+/* Плавающая нижняя навигация */
+.tabbar, .nav { background: #fff; border-top: 0 !important; box-shadow: 0 -6px 26px -16px rgba(20,24,28,.3); }
+.tabbar button, .nav button { color: var(--ink-2); font-family: var(--font); font-weight: 600; }
+.tabbar button.on, .nav button.on, .tabbar button.on .ic, .nav button.on .ic { color: var(--ink); }
+.tabbar button.on::before, .nav button.on::before { background: var(--ink); }
+
+/* Прогресс/метр/шаги */
+.period, .meter i, .progress { border: 0 !important; background: var(--card-2); border-radius: 999px; }
+.period i, .meter i.on, .progress i { background: var(--mint); border-radius: 999px; }
+.step::before { border: 1.5px solid var(--ink); color: var(--ink); background: transparent; border-radius: 50%; font-family: var(--font); }
+.step + .step { border-top: 1px solid rgba(20,24,28,.06); }
+
+/* Пастельные акценты по референсу */
+.friends-hero { background: var(--mint) !important; } .friends-hero b { color: #11352a; } .friends-hero p { color: #1f4a3a; }
+.plan.best { background: var(--lilac) !important; } .plan.on, .method.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+.ticket { background: var(--sun) !important; } .ticket-stub { background: #caa63a; } .ticket .tx b { color: #4a3608; } .ticket .tx small { color: #6b531a; } .ticket-go { color: #4a3608; }
+.ref-ic { background: var(--mint); color: #11352a; }
+
+/* Код/ссылка — тёмная плашка, мятный моно */
+.code { background: #16181d; color: #bfe8d4; border: 0 !important; box-shadow: none !important; }
+
+/* Аватар/бренд-пилл */
+.ava, .ava.big { border: 0; box-shadow: var(--hard); border-radius: 16px; }
+.brandmark { background: #fff; color: var(--ink); border: 0 !important; box-shadow: var(--hard); }
+.brandmark .mark { background: var(--ink); color: #fff; }
+
+/* Лист подключения — светлый */
+.sheet h2, .sheet h3 { color: var(--ink); } .sheet .sub { color: var(--ink-2); }
+.sheet-x { background: var(--card-2); color: var(--ink); border: 0 !important; }
+.grab { background: rgba(20,24,28,.18); }
+.app-chip { background: var(--card-2); color: var(--ink); border: 0 !important; }
+.wallet-div { background: rgba(20,24,28,.1); }
+
+/* Фикс: отключаем прозрачную градиент-заливку крупных цифр (осталась от плюш-слоя) */
+.sub-days b, .wallet-v, .balance-card b, .rev-big, .big, .friends-hero b {
+  -webkit-text-fill-color: currentColor !important; background: none !important; color: var(--ink);
+}
+.hero .sub-days b { color: #fff !important; }
+
+/* CTA на чёрном hero — явно мятная пилюля с тёмным текстом */
+.hero .btn.primary, .hero .btn.primary.furry, .hero .btn.primary.big {
+  background: var(--mint) !important; color: #0f2a1f !important;
+}
+.hero .btn.primary .ic { color: #0f2a1f; }
+
+/* Приветствие — читаемый серый на светлом */
+.hello .tx small, .prof-head .tx small { color: var(--ink-2) !important; }
+.hello .tx b, .prof-head .tx b { color: var(--ink); }

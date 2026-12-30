@@ -18,7 +18,7 @@ function applyTheme(theme) {
   if (!["lime", "sky", "graphite"].includes(name)) name = "lime";
   const root = document.documentElement;
   root.dataset.theme = name;
-  root.classList.toggle("light", tg?.colorScheme === "light");
+  root.classList.remove("light");  // wallet — всегда светлая тема, независимо от Telegram
   if (current?.accent && /^#[0-9a-f]{6}$/i.test(current.accent)) root.style.setProperty("--accent", current.accent);
   else root.style.removeProperty("--accent");
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
