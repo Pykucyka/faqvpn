@@ -3,7 +3,7 @@ import asyncio
 import json
 import logging
 
-from . import config, core, db, render, settings, tg
+from . import config, core, db, render, settings, tg, updates
 
 log = logging.getLogger("scheduler")
 
@@ -115,6 +115,8 @@ async def loop() -> None:
     while True:
         try:
             await broadcasts()
+            if tick % 2880 == 20:  # раз в сутки (тик — 30 с), первый раз через 10 минут после старта
+                await updates.notify_new_version()
             if tick % 10 == 0:
                 await reminders()
                 await expire_payments()

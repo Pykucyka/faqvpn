@@ -3,7 +3,7 @@ import html
 import logging
 import re
 
-from . import community, config, core, db, render, settings, tg
+from . import __version__, community, config, core, db, render, settings, tg, updates
 
 log = logging.getLogger("bot")
 
@@ -18,6 +18,7 @@ ADMIN_HELP = (
     "/balance 12345 500 — пополнить баланс (минус — списать)\n"
     "/ban 12345 · /unban 12345\n"
     "/emoji — ответь на сообщение с премиум-эмодзи, пришлю их ID для конструктора\n"
+    "/update — проверить и установить обновление\n"
     "/community — топики и правила в чате сообщества\n"
     "/news текст — опубликовать новость в сообществе"
 )
@@ -85,6 +86,18 @@ async def on_callback(q: dict) -> None:
     if data.startswith("s:"):
         await tg.safe("answerCallbackQuery", callback_query_id=q["id"])
         await render.show(u["id"], data[2:], user, edit_msg=msg)
+    elif data == "upd:go":
+        if not core.is_admin(u["id"]):
+            await tg.safe("answerCallbackQuery", callback_query_id=q["id"])
+            return
+        res = updates.request(u["id"])
+        await tg.safe("answerCallbackQuery", callback_query_id=q["id"], text="Обновляю…" if res == "ok" else res[:190],
+                      show_alert=res != "ok")
+        if res == "ok" and msg:
+            await tg.safe("editMessageReplyMarkup", chat_id=u["id"], message_id=msg["message_id"],
+                          reply_markup={"inline_keyboard": []})
+            await tg.safe("sendMessage", chat_id=u["id"], text="⏳ Обновление запущено. Бот перезапустится и напишет, "
+                          "когда всё будет готово (обычно 1–3 минуты).")
     elif data == "trial":
         ok, text = await core.activate_trial(user)
         await tg.safe("answerCallbackQuery", callback_query_id=q["id"], text=re.sub(r"<[^>]+>", "", text)[:190],
@@ -183,6 +196,20 @@ async def admin_command(u: dict, cmd: str, arg: str, m: dict) -> None:
                if e.get("type") == "custom_emoji"]
         await say("\n".join(f"<code>{i}</code>" for i in ids) if ids else
                   "Ответь этой командой на сообщение с премиум-эмодзи.")
+    elif cmd == "/update":
+        data = await updates.latest(force=True)
+        if data["error"]:
+            await say(f"Сейчас стоит <b>{__version__}</b>. Проверить обновления не вышло: {data['error']}.")
+        elif not data["has_update"]:
+            await say(f"✅ Стоит последняя версия — <b>{__version__}</b>.")
+        else:
+            text = (f"🚀 Доступна <b>{data['latest']}</b> (сейчас {__version__})\n\n" +
+                    "\n\n".join(updates.release_text(n) for n in data["notes"][:3]))
+            kb = {"inline_keyboard": [[{"text": f"Обновить до {data['latest']}", "callback_data": "upd:go",
+                                        "style": "primary"}]]} if updates.available() else None
+            if not updates.available():
+                text += "\n\nНа сервере: <code>proxima update</code>"
+            await tg.safe("sendMessage", chat_id=uid, text=text[:4000], parse_mode="HTML", reply_markup=kb)
     elif cmd == "/community":
         await say(await community.setup_topics())
     elif cmd == "/news":

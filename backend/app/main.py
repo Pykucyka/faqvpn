@@ -43,6 +43,9 @@ async def lifespan(app: FastAPI):
         except Exception:
             log.exception("bot setup failed")
     tasks.append(asyncio.create_task(scheduler.loop()))
+    if config.BOT_TOKEN:
+        from . import updates
+        tasks.append(asyncio.create_task(updates.report_after_restart()))
     log.info("Proxima %s started%s", __version__, " (demo)" if config.DEMO_MODE else "")
     yield
     for t in tasks:

@@ -14,7 +14,8 @@ from pathlib import Path
 from . import db, settings
 
 log = logging.getLogger("site")
-SITES_DIR = Path(os.getenv("SITES_DIR", ""))   # общий том с Caddy в docker-compose
+SITES_DIR = Path(os.environ["SITES_DIR"]) if os.getenv("SITES_DIR") else None  # общая папка с Caddy
+SITES_ROOT_IN_CADDY = os.getenv("SITES_ROOT_IN_CADDY", "/srv/sites")  # как эту папку видит Caddy
 THEMES = {
     "obsidian": {"bg": "#050506", "fg": "#f3f1ec", "muted": "#8d8a84", "line": "#232326", "accent": "#d8c49a",
                  "card": "#0f0f11", "font": "'Manrope', system-ui, sans-serif"},
@@ -134,7 +135,7 @@ async def deploy_local(domain: str) -> None:
     root.mkdir(parents=True, exist_ok=True)
     for name, content in (await _files()).items():
         (root / name).write_text(content, encoding="utf-8")
-    (SITES_DIR / f"{domain}.caddy").write_text(_caddy(domain, f"/srv/sites/{domain}"), encoding="utf-8")
+    (SITES_DIR / f"{domain}.caddy").write_text(_caddy(domain, f"{SITES_ROOT_IN_CADDY}/{domain}"), encoding="utf-8")
     await _log("Файлы сайта записаны, Caddy подхватит их за пару секунд и выпустит сертификат.")
 
 

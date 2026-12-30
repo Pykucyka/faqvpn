@@ -129,7 +129,7 @@ def release_text(version: str, title: str, sections: dict[str, list[str]], repo:
         if items:
             parts.append(f"\n{icons.get(name, '•')} <b>{html.escape(name)}</b>")
             parts += [f"— {html.escape(i)}" for i in items]
-    parts.append("\n<b>Как обновиться</b>\n<code>cd proxima && ./proxima.sh update</code>")
+    parts.append("\n<b>Как обновиться</b>\nВ боте: /update → «Обновить». На сервере: <code>proxima update</code>")
     if repo:
         parts.append(f'\n<a href="{repo}/releases/tag/v{version}">Полный список изменений</a>')
     return "\n".join(p for p in parts if p != "")

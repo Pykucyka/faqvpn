@@ -13,3 +13,5 @@ webapp/dist/
 brand/*.png
 !brand/avatar.png
 !brand/hello.png
+.proxima-mode
+.venv/

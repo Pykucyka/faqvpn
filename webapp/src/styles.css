@@ -328,3 +328,13 @@ textarea.input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
 .kv span { color: var(--muted); }
 video::-internal-media-controls-overlay-cast-button { display: none; }
+.update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin: 12px 0 0;
+  border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.update-banner small { display: block; color: var(--muted); font-size: 13px; }
+.version-card { display: grid; justify-items: start; gap: 4px; padding: 18px; border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid var(--line); margin-bottom: 14px; }
+.version-card .ver { font-family: var(--display); font-size: 44px; font-weight: var(--num-weight); letter-spacing: -.04em; line-height: 1.05; }
+.notes { margin: 4px 0 0 18px; color: var(--muted); font-size: 14px; } .notes li { margin: 3px 0; }
+.progress.indet i { width: 40%; animation: indet 1.2s ease-in-out infinite; }
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.cmd { font-family: ui-monospace, monospace; font-size: 13px; color: var(--accent); white-space: nowrap; }

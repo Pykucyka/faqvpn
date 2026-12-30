@@ -206,3 +206,51 @@ async def test_expired_invoice_still_credited_when_paid_late():
     assert await db.val("SELECT status FROM payments WHERE id=?", pid) == "expired"
     assert await core.apply_paid(pid, "late")
     assert (await core.sub_state(100))["days_left"] == 30
+
+
+CL = """# История
+## 0.3.0 — x
+Третий.
+### Новое
+- Фича **три**
+## 0.2.0 — x
+### Исправлено
+- Баг
+## 0.1.0 — x
+### Новое
+- Старт
+"""
+
+
+def test_changelog_since():
+    from app import updates
+    notes = updates.changelog_since(CL, "0.1.0")
+    assert [n["version"] for n in notes] == ["0.3.0", "0.2.0"]
+    assert notes[0]["items"]["Новое"] == ["Фича три"] and notes[0]["title"] == "Третий."
+
+
+async def test_update_request_and_bot_button(monkeypatch, client):
+    import json as _j
+    from app import updates
+    monkeypatch.setattr(updates, "available", lambda: True)
+    async def fake_latest(force=False):
+        return {"current": "0.1.0", "latest": "0.3.0", "notes": updates.changelog_since(CL, "0.1.0"), "error": "", "has_update": True}
+    monkeypatch.setattr(updates, "latest", fake_latest)
+    await bot.on_message({"chat": {"id": 1, "type": "private"}, "from": {"id": 1, "first_name": "A"}, "text": "/update"})
+    sent = [p for m, p in SENT if m == "sendMessage" and p.get("reply_markup")]
+    assert sent and sent[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "upd:go"
+    await bot.on_callback({"id": "q", "from": {"id": 1, "first_name": "A"}, "data": "upd:go",
+                           "message": {"message_id": 3, "chat": {"id": 1}}})
+    assert updates.REQUEST.exists() and _j.loads(updates.STATUS.read_text())["state"] == "running"
+    assert updates.request(1) == "Обновление уже идёт"
+    r = await client.get("/api/admin/system", headers={"X-Init-Data": init_data(1)})
+    assert r.json()["has_update"] and r.json()["status"]["state"] == "running"
+    updates.REQUEST.unlink(); updates.STATUS.unlink()
+
+
+async def test_non_admin_cannot_trigger_update(monkeypatch):
+    from app import updates
+    monkeypatch.setattr(updates, "available", lambda: True)
+    await bot.on_callback({"id": "q", "from": {"id": 777, "first_name": "X"}, "data": "upd:go",
+                           "message": {"message_id": 3, "chat": {"id": 777}}})
+    assert not updates.REQUEST.exists()

@@ -33,12 +33,25 @@ export function Admin({ onTheme }) {
 }
 
 /* ---------- обзор ---------- */
+function UpdateBanner() {
+  const [s, setS] = useState(null);
+  useEffect(() => { api("/api/admin/system").then(setS).catch(() => {}); }, []);
+  if (!s?.has_update) return null;
+  return (
+    <div class="update-banner">
+      <div><b>Вышла версия {s.latest}</b><small>{s.notes[0]?.title || "Новые функции и исправления"}</small></div>
+      <span class="tag ok">новое</span>
+    </div>
+  );
+}
+
 function Dashboard({ d }) {
   const max = Math.max(...d.series.map((x) => x.revenue), 1);
   const kind = { join: "Новый клиент", pay: "Оплата", grant: "Подписка", admin: "Админ", error: "Ошибка", news: "Новость" };
   return (
     <>
       <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="pill" onClick={() => (location.search = "")}>Кабинет</button></div>
+      <UpdateBanner />
       <div class="kpis mt">
         <div class="kpi wide"><span>Выручка за 30 дней</span><b>{money(d.month_revenue)}</b>
           <div class="chart" aria-label="Выручка по дням">{d.series.map((x) => <i key={x.d} class={x.revenue ? "" : "z"} style={{ height: `${Math.max(2, (x.revenue / max) * 100)}%` }} title={`${x.d}: ${x.revenue}`} />)}</div>
@@ -259,7 +272,7 @@ function Payments() {
 }
 
 /* ---------- ещё ---------- */
-const MORE = [["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
+const MORE = [["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
   ["bc", "Рассылки", "megaphone", "Сообщения по сегментам"], ["texts", "Тексты бота", "type", "Уведомления и ответы"],
   ["settings", "Настройки", "cog", "Пробник, партнёрка, поддержка, документы"], ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
   ["community", "Сообщество", "hash", "Топики, правила, новости"]];
@@ -271,6 +284,7 @@ function More({ ro, onTheme }) {
       <h1 class="h1">Ещё</h1>
       <div class="group">{MORE.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}</div>
       <Sheet open={!!open} onClose={() => setOpen("")}>
+        {open === "system" && <System ro={ro} />}
         {open === "look" && <Look ro={ro} onTheme={onTheme} />}
         {open === "panels" && <Panels ro={ro} />}
         {open === "bc" && <Broadcasts ro={ro} />}
@@ -524,6 +538,83 @@ function Community({ ro }) {
       <h3>Новость</h3>
       <textarea class="input" rows={4} placeholder="Текст новости (HTML)" value={text} onInput={(e) => setText(e.currentTarget.value)} />
       <button class="btn primary mt" style="width:100%" disabled={ro || !text.trim()} onClick={async () => { const r = await api("/api/admin/community/news", { method: "POST", body: { text } }); say(r.text); setText(""); }}>Опубликовать в «Новостях»</button>
+    </>
+  );
+}
+
+function System({ ro }) {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = (force = 0) => api(`/api/admin/system?force=${force}`).then(setS).catch((e) => say(e.message));
+  useEffect(() => { load(); }, []);
+  const running = s?.status?.state === "running" && Date.now() / 1000 - (s.status.at || 0) < 900;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(async () => {
+      try { await load(); } catch { /* перезапуск — ответа пока нет */ }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [running]);
+  if (!s) return <div class="empty"><div class="spin" style="margin:auto" /></div>;
+  const icons = { "Новое": "✨", "Улучшено": "⚡️", "Исправлено": "🩹", "Важно": "⚠️" };
+  const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+  const up = s.uptime > 86400 ? `${Math.floor(s.uptime / 86400)} дн.` : s.uptime > 3600 ? `${Math.floor(s.uptime / 3600)} ч` : `${Math.floor(s.uptime / 60)} мин`;
+  return (
+    <>
+      <h2>Система</h2>
+      <div class="version-card">
+        <span class="muted">Установлена</span>
+        <b class="ver">{s.current}</b>
+        {s.has_update ? <span class="tag ok">доступна {s.latest}</span> : <span class="tag">{s.error || "последняя версия"}</span>}
+      </div>
+      {running && (
+        <div class="group" style="padding:14px">
+          <b>Обновляю{s.status.version ? ` до ${s.status.version}` : ""}…</b>
+          <p class="muted">{s.status.message}</p>
+          <div class="progress indet"><i /></div>
+          <p class="hint">Бот перезапустится и пришлёт сообщение, когда всё будет готово.</p>
+        </div>
+      )}
+      {!running && s.status?.state === "error" && <p class="err">Последнее обновление не удалось: {s.status.message}</p>}
+      {s.has_update && !running && (
+        <>
+          <h3>Что нового</h3>
+          {s.notes.map((n) => (
+            <div class="group" key={n.version} style="padding:14px">
+              <b>{n.version}</b>{n.title && <p class="muted" style="margin:2px 0 8px">{n.title}</p>}
+              {Object.entries(n.items).map(([sec, items]) => (
+                <div key={sec} style="margin-top:8px"><b style="font-size:14px">{icons[sec] || "•"} {sec}</b>
+                  <ul class="notes">{items.map((it, i) => <li key={i}>{it}</li>)}</ul></div>
+              ))}
+            </div>
+          ))}
+          {s.updater ? (
+            <button class="btn primary" style="width:100%" disabled={ro || busy} onClick={async () => {
+              if (!confirm(`Обновить Proxima до ${s.latest}? Перед обновлением сохранится бэкап базы.`)) return;
+              setBusy(true);
+              try { await api("/api/admin/system/update", { method: "POST" }); haptic("ok"); say("Обновление запущено"); await load(); }
+              catch (e) { say(e.message); }
+              setBusy(false);
+            }}>Обновить до {s.latest}</button>
+          ) : <p class="hint">Обновление по кнопке работает после установки через установщик. Сейчас — на сервере: <b>proxima update</b></p>}
+        </>
+      )}
+      <button class="btn ghost small mt" onClick={() => load(1)}>Проверить обновления</button>
+      <h3>Сервер</h3>
+      <div class="group" style="padding:14px"><div class="kv">
+        <span>Работает без перезапуска</span><b>{up}</b>
+        <span>База</span><b>{kb(s.db_size)} · {s.users} клиентов</b>
+        <span>Обновление из бота</span><b>{s.updater ? "включено" : "через сервер"}</b>
+      </div></div>
+      <h3>Бэкапы базы</h3>
+      <div class="group">{s.backups.length ? s.backups.map((b) => <Item key={b.name} title={fdt(b.at)} sub={b.name} val={kb(b.size)} />)
+        : <div class="empty">Бэкапов пока нет. Они делаются и сами — перед каждым обновлением.</div>}</div>
+      <button class="btn ghost small" disabled={ro || busy} onClick={async () => {
+        setBusy(true); try { setS(await api("/api/admin/system/backup", { method: "POST" })); say("Бэкап сохранён"); } catch (e) { say(e.message); } setBusy(false);
+      }}>Сделать бэкап сейчас</button>
+      <h3>Команды на сервере</h3>
+      <div class="group">{[["proxima update", "обновиться"], ["proxima status", "состояние"], ["proxima doctor", "диагностика"], ["proxima logs", "логи"], ["proxima backup", "бэкап базы"]].map(([c, t]) => (
+        <div class="item" key={c}><span class="tx"><code class="cmd">{c}</code></span><span class="val">{t}</span></div>))}</div>
     </>
   );
 }

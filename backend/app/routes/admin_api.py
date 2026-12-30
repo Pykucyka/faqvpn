@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from .. import community, config, core, db, panels, payments, render, settings, site
+from .. import __version__, community, config, core, db, panels, payments, render, settings, site, updates
 from .deps import admin, admin_preview, mask_id, mask_name
 
 router = APIRouter(prefix="/api/admin")
@@ -561,3 +561,44 @@ class NewsIn(BaseModel):
 @router.post("/community/news")
 async def community_news(body: NewsIn, a: dict = Depends(admin)):
     return {"text": await community.post_news(body.text)}
+
+
+# ---------- система и обновления ----------
+STARTED = db.now()
+
+
+@router.get("/system")
+async def system(force: int = 0, a: dict = Depends(admin)):
+    info = await updates.latest(force=bool(force) and not a["readonly"])
+    bdir = config.DATA_DIR / "backups"
+    backups = sorted(bdir.glob("*.sqlite3"), reverse=True)[:10] if bdir.exists() else []
+    dbsize = config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0
+    return {**info, "updater": updates.available(), "status": updates.status(), "uptime": db.now() - STARTED,
+            "db_size": dbsize, "users": await db.val("SELECT COUNT(*) FROM users"),
+            "backups": [] if a["readonly"] else [{"name": b.name, "size": b.stat().st_size, "at": int(b.stat().st_mtime)}
+                                                 for b in backups]}
+
+
+@router.post("/system/update")
+async def system_update(a: dict = Depends(admin)):
+    res = updates.request(a["id"])
+    if res != "ok":
+        raise HTTPException(400, res)
+    await db.log("admin", f"{a['id']}: обновление запущено")
+    return {"ok": True}
+
+
+@router.post("/system/backup")
+async def system_backup(a: dict = Depends(admin)):
+    import sqlite3
+    bdir = config.DATA_DIR / "backups"
+    bdir.mkdir(exist_ok=True)
+    name = time.strftime("proxima-%Y%m%d-%H%M%S.sqlite3")
+    src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(bdir / name)
+    with dst:
+        src.backup(dst)
+    src.close()
+    dst.close()
+    for old in sorted(bdir.glob("*.sqlite3"), reverse=True)[30:]:
+        old.unlink()
+    return await system(0, a)
