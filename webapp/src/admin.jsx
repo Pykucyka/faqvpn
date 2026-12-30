@@ -522,6 +522,25 @@ function Settings({ ro }) {
       <label class="field"><span>Канал (необязательно)</span><input class="input" value={s.channel_url} onInput={(e) => setS({ ...s, channel_url: e.currentTarget.value })} /></label>
       <label class="field"><span>Курс Stars: рублей за звезду</span><input class="input" inputMode="decimal" value={s.stars_rate} onInput={(e) => setS({ ...s, stars_rate: e.currentTarget.value })} /></label>
       <label class="field"><span>Напоминать до окончания, дней (через запятую)</span><input class="input" value={(s.remind_days || []).join(", ")} onInput={(e) => setS({ ...s, remind_days: e.currentTarget.value.split(",").map((x) => parseInt(x)).filter((x) => x >= 0) })} /></label>
+      <h3>Напоминания и возврат</h3>
+      <label class="field"><span>Напомнить до конца подписки, часов (через запятую)</span>
+        <input class="input" value={(s.remind_hours || []).join(", ")} onInput={(e) => setS({ ...s, remind_hours: e.currentTarget.value.split(",").map((x) => parseInt(x)).filter((x) => x > 0) })} /></label>
+      <div class="item" style="padding:4px 0"><span class="tx"><b>Воронка возврата</b><small>Письма со скидкой тем, кто не продлил</small></span>
+        <Toggle on={!!s.winback?.enabled} onChange={(v) => setS({ ...s, winback: { ...s.winback, enabled: v } })} label="Воронка" /></div>
+      {s.winback?.enabled && <div class="group" style="padding:4px 14px 14px">{(s.winback.steps || []).map((st, i) => (
+        <div key={i} class="wb-step">
+          <div class="row2" style="grid-template-columns:1fr 1fr 1fr">
+            <label class="field" style="margin:0"><span>Через, ч</span><input class="input" inputMode="numeric" value={st.after_h} onInput={(e) => { const w = { ...s.winback }; w.steps = w.steps.map((x, j) => j === i ? { ...x, after_h: +e.currentTarget.value || 0 } : x); setS({ ...s, winback: w }); }} /></label>
+            <label class="field" style="margin:0"><span>Скидка %</span><input class="input" inputMode="numeric" value={st.percent || 0} onInput={(e) => { const w = { ...s.winback }; w.steps = w.steps.map((x, j) => j === i ? { ...x, percent: +e.currentTarget.value || 0 } : x); setS({ ...s, winback: w }); }} /></label>
+            <label class="field" style="margin:0"><span>Срок, ч</span><input class="input" inputMode="numeric" value={st.ttl_h || 48} onInput={(e) => { const w = { ...s.winback }; w.steps = w.steps.map((x, j) => j === i ? { ...x, ttl_h: +e.currentTarget.value || 0 } : x); setS({ ...s, winback: w }); }} /></label>
+          </div>
+          <textarea class="input mt" rows={2} value={st.text} onInput={(e) => { const w = { ...s.winback }; w.steps = w.steps.map((x, j) => j === i ? { ...x, text: e.currentTarget.value } : x); setS({ ...s, winback: w }); }} />
+          <button class="btn link danger" onClick={() => { const w = { ...s.winback }; w.steps = w.steps.filter((_, j) => j !== i); setS({ ...s, winback: w }); }}>Убрать шаг</button>
+        </div>
+      ))}
+        <button class="btn ghost small" onClick={() => { const w = { ...s.winback, steps: [...(s.winback.steps || []), { after_h: 24, percent: 20, ttl_h: 48, text: "Вернись со скидкой −{percent}%" }] }; setS({ ...s, winback: w }); }}>+ Шаг воронки</button>
+        <p class="hint">В тексте можно использовать {"{percent}"} и {"{ttl_h}"}. Скидка применяется в кабинете сама.</p>
+      </div>}
       <h3>Статус серверов</h3>
       <p class="hint" style="margin:-4px 0 8px">По строке на сервер: флаг, название, состояние (ok / slow / down)</p>
       <textarea class="input" rows={4} value={(s.status_page || []).map((n) => `${n.flag || ""} ${n.name} ${n.state}`.trim()).join("\n")}
@@ -529,7 +548,7 @@ function Settings({ ro }) {
       <h3>Документы</h3>
       <label class="field"><span>Пользовательское соглашение (HTML)</span><textarea class="input" rows={5} value={s.docs.terms} onInput={(e) => setS({ ...s, docs: { ...s.docs, terms: e.currentTarget.value } })} /></label>
       <label class="field"><span>Политика конфиденциальности (HTML)</span><textarea class="input" rows={5} value={s.docs.privacy} onInput={(e) => setS({ ...s, docs: { ...s.docs, privacy: e.currentTarget.value } })} /></label>
-      <button class="btn primary" style="width:100%" disabled={ro} onClick={async () => { try { await api("/api/admin/settings", { method: "PUT", body: { ...s, stars_rate: parseFloat(s.stars_rate) || 1.8 } }); say("Сохранено"); haptic("ok"); } catch (e) { say(e.message); } }}>Сохранить</button>
+      <button class="btn primary" style="width:100%" disabled={ro} onClick={async () => { try { await api("/api/admin/settings", { method: "PUT", body: { ...s, stars_rate: parseFloat(s.stars_rate) || 1.8, remind_hours: s.remind_hours, winback: s.winback } }); say("Сохранено"); haptic("ok"); } catch (e) { say(e.message); } }}>Сохранить</button>
     </>
   );
 }

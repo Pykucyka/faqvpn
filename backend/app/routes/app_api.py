@@ -38,6 +38,11 @@ APPS = [
 ]
 
 
+async def _offer_info(user_id: int) -> dict | None:
+    o = await core.active_offer(user_id)
+    return {"percent": o["percent"], "expires_at": o["expires_at"]} if o else None
+
+
 def public_settings(s: dict) -> dict:
     keys = ("brand", "tagline", "currency", "support_url", "channel_url", "trial_enabled", "trial_days",
             "ref_enabled", "ref_percent", "ref_welcome_days", "theme", "status_page", "home_banner")
@@ -55,6 +60,7 @@ async def me(user: dict = Depends(tg_user)):
         "user": {"id": user["id"], "name": user["first_name"], "username": user["username"],
                  "balance": user["balance"], "ref_link": f"https://t.me/{bot}?start=ref_{user['id']}",
                  "trial_available": await core.trial_available(user)},
+        "offer": await _offer_info(user["id"]),
         "sub": st, "settings": public_settings(s), "apps": apps, "plans": plans,
         "methods": await payments.enabled(), "bot": bot, "admin": core.is_admin(user["id"]),
         "demo": config.DEMO_MODE,

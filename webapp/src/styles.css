@@ -406,3 +406,51 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 .limit-banner.full { border-color: var(--bad); }
 .limit-banner span { color: var(--text-2); font-size: 14px; }
 .limit-banner .btn { justify-self: start; margin-top: 4px; }
+.wb-step { padding: 12px 0; } .wb-step + .wb-step { border-top: 1px solid var(--line); }
+.offer-badge { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); margin-bottom: 12px; }
+.offer-badge b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.offer-badge span { font-size: 13px; font-weight: 600; line-height: 1.3; }
+
+/* ===== премиальный проход 0.7 ===== */
+/* мягкая глубина карточек и кнопок */
+.card { box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 8px 24px -16px rgba(0,0,0,.4); }
+:root.light .card { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 10px 30px -20px rgba(16,24,40,.18); }
+.btn.primary { box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+.btn.primary:active { box-shadow: none; }
+
+/* крупное число дней — с мягким градиентом акцента */
+.sub-days b { background: linear-gradient(180deg, var(--text) 0%, color-mix(in srgb, var(--text) 62%, var(--accent)) 115%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+:root.light .sub-days b { -webkit-text-fill-color: var(--text); background: none; }
+
+/* приветствие крупнее и воздушнее */
+.hello { margin-bottom: 4px; }
+.page-title { font-size: 30px; }
+
+/* активная вкладка — с подсветкой-пилюлей */
+.tabbar button { position: relative; transition: color .2s; }
+.tabbar button.on::before { content: ""; position: absolute; top: 0; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+
+/* карточки-кнопки: плавный hover/press и стрелка */
+.store-card, .promo-card, .ref-card, .servers .srv { transition: transform .14s var(--ease); }
+.store-card:active, .promo-card:active, .ref-card:active { transform: scale(.985); }
+
+/* сегменты и чипы — тоньше, премиальнее */
+.seg button, .chip { transition: background .18s, color .18s; }
+
+/* верхняя кромка листа мягче */
+.sheet { box-shadow: 0 -20px 60px -30px rgba(0,0,0,.6); }
+
+/* иконки действий в карточке подписки крупнее и ровнее */
+.tools .tool .ic { width: 24px; height: 24px; }
+
+/* разделители секций в шторках */
+.sheet h3 { display: flex; align-items: center; gap: 10px; }
+.sheet h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* числовые KPI — моноширинные табличные */
+.kpi b, .stats3 b, .balance-card b, .friends-hero b, .sub-days b { font-feature-settings: "tnum" 1; }
+
+/* плавное появление иконок-галочек в чек-листе */
+.setup-row.done .setup-dot { animation: pop .3s var(--ease) both; }
+@keyframes pop { from { transform: scale(.6); opacity: .4; } }

@@ -52,6 +52,7 @@ def seed():
             db.execute("INSERT INTO payments(user_id,amount,method,kind,plan_id,status,created_at,paid_at) VALUES(?,?,?,?,1,'paid',?,?)",
                        (uid, amt, random.choice(["stars", "yookassa", "cryptobot"]), "plan", t, t + 600))
     db.execute("INSERT INTO log(at,kind,user_id,text) VALUES(?,?,?,?)", (now - 300, "pay", 1004, "499₽ yookassa plan"))
+    db.execute("INSERT INTO offers(user_id,percent,source,created_at,expires_at,used) VALUES(?,?,?,?,?,0)", (UID, 35, "wb2", now, now + 172800))
     db.execute("INSERT INTO log(at,kind,user_id,text) VALUES(?,?,?,?)", (now - 120, "join", 1179, "новый клиент по рефке 1004"))
     db.commit()
 

@@ -174,16 +174,30 @@ async def promo_check(code: str, user_id: int) -> dict | None:
     return p
 
 
+async def active_offer(user_id: int) -> dict | None:
+    """Личная скидка из воронки возврата — применяется автоматически, лучшая из действующих."""
+    return await db.one("SELECT * FROM offers WHERE user_id=? AND used=0 AND expires_at>? ORDER BY percent DESC LIMIT 1",
+                        user_id, db.now())
+
+
 async def price_for(plan: dict, user_id: int, code: str = "") -> tuple[int, dict | None]:
     promo = await promo_check(code, user_id) if code else None
     if promo and promo["kind"] == "percent":
         return max(1, round(plan["price"] * (100 - promo["value"]) / 100)), promo
+    offer = await active_offer(user_id)   # купон из воронки, если промокод не введён
+    if offer:
+        return max(1, round(plan["price"] * (100 - offer["percent"]) / 100)), {"code": f"offer:{offer['id']}", "kind": "percent", "value": offer["percent"]}
     return plan["price"], None
 
 
 async def use_promo(code: str, user_id: int) -> bool:
     """Атомарно занять активацию: один раз на клиента и не больше лимита. False — уже не досталось."""
     db_ = await db.conn()
+    if code.startswith("offer:"):   # личный купон воронки — занимаем, если ещё действует
+        cur = await db_.execute("UPDATE offers SET used=1 WHERE id=? AND user_id=? AND used=0 AND expires_at>?",
+                                (int(code.split(":")[1]), user_id, db.now()))
+        await db_.commit()
+        return cur.rowcount == 1
     cur = await db_.execute("INSERT OR IGNORE INTO promo_uses(code,user_id,at) VALUES(?,?,?)", (code, user_id, db.now()))
     if cur.rowcount != 1:
         await db_.commit()
@@ -198,6 +212,10 @@ async def use_promo(code: str, user_id: int) -> bool:
 async def release_promo(code: str, user_id: int) -> None:
     """Вернуть активацию, если оплата со скидкой не состоялась."""
     db_ = await db.conn()
+    if code.startswith("offer:"):
+        await db_.execute("UPDATE offers SET used=0 WHERE id=? AND user_id=?", (int(code.split(":")[1]), user_id))
+        await db_.commit()
+        return
     cur = await db_.execute("DELETE FROM promo_uses WHERE code=? AND user_id=?", (code, user_id))
     if cur.rowcount == 1:
         await db_.execute("UPDATE promos SET uses_left=uses_left+1, used=used-1 WHERE code=?", (code,))
@@ -237,7 +255,9 @@ async def apply_paid(payment_id: int, ext_id: str = "") -> bool:
     if cur.rowcount != 1:
         return False
     pay = await db.one("SELECT * FROM payments WHERE id=?", payment_id)
-    if pay["promo"] and not await db.one("SELECT 1 FROM promo_uses WHERE code=? AND user_id=?", pay["promo"], pay["user_id"]):
+    if pay["promo"] and pay["promo"].startswith("offer:"):
+        await db.run("UPDATE offers SET used=1 WHERE id=?", int(pay["promo"].split(":")[1]))
+    elif pay["promo"] and not await db.one("SELECT 1 FROM promo_uses WHERE code=? AND user_id=?", pay["promo"], pay["user_id"]):
         await use_promo(pay["promo"], pay["user_id"])  # счёт истекал и промокод вернули — занимаем снова
     s, tx = await settings.get(), await settings.texts()
     uid = pay["user_id"]

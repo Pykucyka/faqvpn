@@ -418,12 +418,15 @@ function Plans({ me, reload, done, page }) {
   const [pid, setPid] = useState(plans[1]?.id || plans[0]?.id);
   const [method, setMethod] = useState(me.methods[0]?.id || "balance");
   const [code, setCode] = useState("");
-  const [percent, setPercent] = useState(0);
+  const [codePercent, setCodePercent] = useState(0);
+  const offerPercent = me.offer?.percent || 0;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const plan = plans.find((p) => p.id === pid);
   const cur = me.settings.currency;
-  const price = plan ? (percent ? Math.max(1, Math.round((plan.price * (100 - percent)) / 100)) : plan.price) : 0;
+  const percent = Math.max(codePercent, offerPercent);   // купон воронки действует без ввода кода
+  const disc = (v) => (percent ? Math.max(1, Math.round((v * (100 - percent)) / 100)) : v);
+  const price = plan ? disc(plan.price) : 0;
   const perMonth = (p) => Math.round(p.price / Math.max(1, p.days / 30));
   const base = [...plans].sort((a, b) => a.days - b.days)[0];
 
@@ -431,14 +434,14 @@ function Plans({ me, reload, done, page }) {
     setErr("");
     try {
       const r = await api("/api/app/promo", { method: "POST", body: { code } });
-      if (r.percent) { setPercent(r.percent); say(`Скидка ${r.percent}%`); } else { say(r.text); await reload(); }
+      if (r.percent) { setCodePercent(r.percent); say(`Скидка ${r.percent}%`); } else { say(r.text); await reload(); }
     } catch (e) { setErr(e.message); }
   };
 
   const buy = async () => {
     setBusy(true); setErr("");
     try {
-      const res = await api("/api/app/checkout", { method: "POST", body: { kind: "plan", plan_id: pid, method, promo: percent ? code : "" } });
+      const res = await api("/api/app/checkout", { method: "POST", body: { kind: "plan", plan_id: pid, method, promo: codePercent ? code : "" } });
       await pay(res, reload, done);
     } catch (e) { setErr(e.message); haptic("err"); }
     setBusy(false);
@@ -447,6 +450,7 @@ function Plans({ me, reload, done, page }) {
   return (
     <>
       {page ? <h1 class="page-title">Тарифы</h1> : <h2>{me.sub.status === "active" ? "Продление" : "Тарифы"}</h2>}
+      {me.offer && <div class="offer-badge"><b>−{me.offer.percent}%</b><span>Скидка закреплена за тобой · применится при оплате</span></div>}
       <p class="sub">{me.sub.status === "active" ? `Дни добавятся к текущей подписке (до ${me.sub.expire_date}).` : "Все тарифы — полный доступ ко всем серверам."}</p>
       <div class="plans">
         {plans.map((p) => {
@@ -455,8 +459,8 @@ function Plans({ me, reload, done, page }) {
             <button key={p.id} class={`plan${p.id === pid ? " on" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
               <b>{p.name}{p.badge && <span class="badge">{p.badge}</span>}</b>
               <small>{p.days > 31 ? `${money(perMonth(p), cur)} в месяц` : `${p.traffic_gb ? `${p.traffic_gb} ГБ` : "Безлимит"}`} · до {p.devices} {plural(p.devices, "устройства", "устройств", "устройств")}</small>
-              <span class="price">{p.id === pid && percent ? <><s>{money(p.price, cur)}</s>{money(price, cur)}</> : money(p.price, cur)}
-                {save > 0 && <em>выгода {money(save, cur)}</em>}</span>
+              <span class="price">{percent ? <><s>{money(p.price, cur)}</s>{money(disc(p.price), cur)}</> : money(p.price, cur)}
+                {percent ? <em>−{percent}%</em> : save > 0 ? <em>выгода {money(save, cur)}</em> : null}</span>
             </button>
           );
         })}

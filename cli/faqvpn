@@ -204,18 +204,23 @@ cmd_install() {
   need_root install
   banner
   local token domain admin ip owner80 mode_now
-  step "1. Бот"
+  say "${D} Установка займёт пару минут. Нужны: бот из @BotFather и домен, направленный на этот сервер.${N}"
+  say "${D} Я проверяю каждый шаг — ошибиться сложно. Прервать можно в любой момент: Ctrl+C.${N}"
+  step "Шаг 1 из 4 · Бот"
   if [ -f "$ENV" ] && [ -n "$(envget BOT_TOKEN)" ]; then ok "Настройки уже есть (.env) — пропускаю вопросы"; token=$(envget BOT_TOKEN); domain=$(envget DOMAIN)
   else
-    say " Создай бота в ${B}@BotFather${N} → /newbot и пришли сюда токен."
+    say " 1. Открой ${B}@BotFather${N} в Telegram"
+    say " 2. Отправь ${B}/newbot${N}, придумай имя и короткое имя (…bot)"
+    say " 3. BotFather пришлёт строку-токен вида ${D}12345:AA...${N} — вставь её сюда"
     while :; do
       token=$(ask "Токен бота")
       local me; me=$(tg "$token" getMe 2>/dev/null | json 'd["result"]["username"]' 2>/dev/null || true)
       [ -n "$me" ] && { ok "Бот @$me на связи"; break; }
       warn "Telegram не принял токен, проверь и вставь ещё раз"
     done
-    step "2. Админ"
-    say " Открой ${B}t.me/$me${N} и отправь боту любое сообщение — я узнаю твой ID."
+    step "Шаг 2 из 4 · Кто админ"
+    say " Открой своего бота ${B}t.me/$me${N} и нажми ${B}Start${N} (или напиши что угодно)."
+    say " Так я пойму, кто хозяин — у тебя будет доступ в админку."
     tg "$token" deleteWebhook >/dev/null 2>&1 || true
     admin=""
     for i in $(seq 1 60); do
@@ -225,21 +230,25 @@ cmd_install() {
       printf '\r %s⠿%s жду сообщение… %ss ' "$C" "$N" $((i*5))
     done
     printf '\r'
-    [ -n "$admin" ] && ok "Админ: $admin" || admin=$(ask "Не дождался. Введи свой Telegram ID вручную (@userinfobot)")
-    step "3. Домен кабинета"
+    [ -n "$admin" ] && ok "Готово, ты админ (ID $admin)" || admin=$(ask "Не дождался сообщения. Узнай свой ID у @userinfobot и впиши")
+    step "Шаг 3 из 4 · Домен"
     ip=$(public_ip)
-    say " Создай A-запись домена (например bot.example.com) → ${B}$ip${N}"
+    say " Кабинет откроется по твоему домену. Нужна одна DNS-запись у регистратора:"
+    say "   тип ${B}A${N}, имя — твой домен (например ${B}bot.example.com${N}), значение — ${B}$ip${N}"
+    say "   ${D}Обновление DNS обычно занимает несколько минут.${N}"
     while :; do
       domain=$(ask "Домен" | tr 'A-Z' 'a-z')
       [[ "$domain" =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || { warn "Нужен домен вида bot.example.com"; continue; }
       local res; res=$(getent ahostsv4 "$domain" | awk '{print $1}' | sort -u | tr '\n' ' ')
       if [[ " $res " == *" $ip "* ]]; then ok "$domain → $ip"; break; fi
-      warn "$domain сейчас указывает на: ${res:-никуда}. Сертификат не выпустится, пока DNS не обновится."
-      [ "$(ask "Продолжить всё равно? (да/нет)" нет)" = да ] && break
+      warn "$domain пока указывает на: ${res:-никуда}, а нужно на $ip."
+      say " ${D}Если только что создал запись — подожди минуту и ответь «нет», я проверю снова.${N}"
+      [ "$(ask "Всё равно продолжить? HTTPS включится, когда DNS обновится (да/нет)" нет)" = да ] && break
     done
-    step "Лицензия"
-    say " Бесплатно — до 50 активных клиентов. Ключ Pro снимает лимит: ${B}t.me/FAQvpnbot?start=license${N}"
-    local lkey; lkey=$(ask "Ключ лицензии (Enter — бесплатный тариф)" | tr 'a-z' 'A-Z')
+    step "Шаг 4 из 4 · Лицензия (необязательно)"
+    say " Работает бесплатно до 50 активных клиентов. Больше — ключ Pro: ${B}t.me/FAQvpnbot?start=license${N}"
+    say " ${D}Нет ключа — просто нажми Enter, добавишь позже в админке.${N}"
+    local lkey; lkey=$(ask "Ключ лицензии" | tr 'a-z' 'A-Z')
     [[ -z "$lkey" || "$lkey" =~ ^FAQ(-[0-9A-F]{5}){4}$ ]] || { warn "Ключ не похож на FAQ-XXXXX-…, пропускаю — его можно ввести потом в админке"; lkey=""; }
     cp "$DIR/.env.example" "$ENV"; chmod 600 "$ENV"
     [ -n "$lkey" ] && envset LICENSE_KEY "$lkey"
@@ -264,13 +273,15 @@ cmd_install() {
   spin "Обновления по кнопке из бота" updater_units
   spin "Проверка" wait_health
 
-  step "Готово"
+  step "✓ Готово — FAQ VPN $(version) запущен"
   local bot; bot=$(tg "$(envget BOT_TOKEN)" getMe 2>/dev/null | json 'd["result"]["username"]' 2>/dev/null || echo бот)
-  say " ${G}FAQ VPN $(version) работает.${N}"
-  say " Бот:      ${B}https://t.me/$bot${N} → /start"
-  say " Админка:  команда ${B}/admin${N} в боте"
-  say " Кабинет:  ${B}https://$(envget DOMAIN)${N}"
-  say " Сервер:   ${B}faqvpn help${N}"
+  say ""
+  say " ${G}Что дальше:${N}"
+  say "  1. Открой бота ${B}https://t.me/$bot${N} и нажми /start — увидишь кабинет"
+  say "  2. Отправь боту ${B}/admin${N} → ${B}Запуск за 5 шагов${N}: подключи панель, включи кассу, оформи бренд"
+  say ""
+  say " ${D}Кабинет:${N} https://$(envget DOMAIN)"
+  say " ${D}Управление:${N} faqvpn status · faqvpn update · faqvpn logs · faqvpn help"
 }
 
 cmd_update() {

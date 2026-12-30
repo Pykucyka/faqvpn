@@ -382,3 +382,35 @@ async def test_license_requires_bot_id(lic_keys):
     lic = await lic_keys.issue(43, "month")
     d = lic_keys.verify(await lic_keys.answer({"key": lic["key"], "bot_id": 0}))
     assert not d["valid"]
+
+
+async def test_winback_funnel_issues_discount(monkeypatch):
+    from app import scheduler, settings as st
+    u = await mk(600)
+    await core.grant(u["id"], 1)
+    # подписка истекла 25 часов назад
+    await db.run("UPDATE subs SET expire_at=?, notified='' WHERE user_id=600", db.now() - 25 * 3600)
+    s = await st.get()
+    await st.update({"winback": s["winback"]})   # дефолтная воронка
+    for _ in range(3):
+        await scheduler.winback()   # по шагу за проход — доходим до шага со скидкой
+    offer = await core.active_offer(600)
+    assert offer and offer["percent"] == 20
+    plan = await db.one("SELECT * FROM plans WHERE id=1")
+    price, promo = await core.price_for(plan, 600)   # скидка применяется сама, без кода
+    assert promo["value"] == 20 and price < plan["price"]
+    # оплата с балансa списывает со скидкой и гасит купон
+    await db.run("UPDATE users SET balance=100000 WHERE id=600")
+    ok, _ = await core.buy_with_balance(600, 1)
+    assert ok and await core.active_offer(600) is None
+
+
+async def test_hourly_reminder_once(monkeypatch):
+    from app import scheduler
+    u = await mk(601)
+    await core.grant(u["id"], 1)
+    await db.run("UPDATE subs SET expire_at=?, notified='' WHERE user_id=601", db.now() + 2 * 3600)  # 2 ч до конца
+    SENT.clear()
+    await scheduler.reminders()
+    await scheduler.reminders()
+    assert len([1 for m, p in SENT if m == "sendMessage" and p["chat_id"] == 601]) == 1

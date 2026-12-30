@@ -8,42 +8,92 @@ from . import config, core, db, render, settings, tg, updates
 log = logging.getLogger("scheduler")
 
 
+def _btn(label: str, open_: str = "plans"):
+    if not config.PUBLIC_URL:
+        return None
+    return {"inline_keyboard": [[{"text": label, "style": "primary",
+                                  "web_app": {"url": f"{config.PUBLIC_URL}/?open={open_}"}}]]}
+
+
+async def _send(uid: int, text: str, markup=None) -> bool:
+    try:
+        await tg.call("sendMessage", chat_id=uid, text=text, parse_mode="HTML", reply_markup=markup,
+                      link_preview_options={"is_disabled": True})
+        return True
+    except tg.TgError as e:
+        if e.code == 403:
+            await db.run("UPDATE users SET blocked_bot=1 WHERE id=?", uid)
+        elif e.retry_after:
+            await asyncio.sleep(e.retry_after)
+        return False
+
+
 async def reminders() -> None:
+    """Напоминания ДО конца подписки за N часов (24/12/3) и запуск воронки возврата после."""
     s, tx = await settings.get(), await settings.texts()
     t = db.now()
+    hours = sorted(s.get("remind_hours") or [24, 12, 3], reverse=True)
+    horizon = (max(hours) + 1) * 3600 if hours else 3600
     rows = await db.all("SELECT s.*, u.banned, u.blocked_bot FROM subs s JOIN users u ON u.id=s.user_id WHERE s.id IN "
                         "(SELECT MAX(id) FROM subs GROUP BY user_id) AND s.expire_at > ? AND s.expire_at < ?",
-                        t - 86400, t + (max(s["remind_days"] or [0]) + 1) * 86400)
+                        t - 1, t + horizon)
     for sub in rows:
         if sub["banned"] or sub["blocked_bot"]:
             continue
-        left = sub["expire_at"] - t
-        days = left // 86400 if left > 0 else -1
-        mark = f"d{days}" if left > 0 else "exp"
-        done = set(filter(None, sub["notified"].split(",")))
-        if mark in done or (left > 0 and days not in s["remind_days"]):
+        left_h = (sub["expire_at"] - t) / 3600
+        mark = next((h for h in hours if left_h <= h), None)
+        if mark is None:
             continue
-        if left <= 0:
-            text = tx["expired"]
-        elif days == 0:
-            text = tx["expire_today"]
-        else:
-            text = tx["expire_soon"].format(days_left=days, expire_date=core.fdate(sub["expire_at"]))
-        markup = None
-        if config.PUBLIC_URL:
-            markup = {"inline_keyboard": [[{"text": "Продлить", "style": "primary",
-                                            "web_app": {"url": config.PUBLIC_URL + "/?open=plans"}}]]}
-        try:
-            await tg.call("sendMessage", chat_id=sub["user_id"], text=text, parse_mode="HTML", reply_markup=markup)
-        except tg.TgError as e:
-            if e.code == 403:
-                await db.run("UPDATE users SET blocked_bot=1 WHERE id=?", sub["user_id"])
-            elif e.retry_after:
-                await asyncio.sleep(e.retry_after)
+        key = f"h{mark}"
+        done = set(filter(None, sub["notified"].split(",")))
+        if key in done:
+            continue
+        text = tx["expire_hours"].format(hours_left=mark, expire_date=core.fdate(sub["expire_at"]))
+        if await _send(sub["user_id"], text, _btn("Продлить за минуту")):
+            done.add(key)
+            await db.run("UPDATE subs SET notified=? WHERE id=?", ",".join(sorted(done)), sub["id"])
+            await asyncio.sleep(0.05)
+
+
+async def winback() -> None:
+    """Воронка возврата: шаги после окончания подписки с растущей скидкой. Один шаг — одно сообщение."""
+    s = await settings.get()
+    wb = s.get("winback") or {}
+    if not wb.get("enabled") or not wb.get("steps"):
+        return
+    t, cur = db.now(), s["currency"]
+    maxh = max(st["after_h"] for st in wb["steps"])
+    # последняя подписка клиента истекла и с тех пор прошло не больше (макс. шаг + 1 день)
+    rows = await db.all("SELECT s.*, u.banned, u.blocked_bot FROM subs s JOIN users u ON u.id=s.user_id WHERE s.id IN "
+                        "(SELECT MAX(id) FROM subs GROUP BY user_id) AND s.expire_at < ? AND s.expire_at > ?",
+                        t, t - (maxh + 24) * 3600)
+    for sub in rows:
+        if sub["banned"] or sub["blocked_bot"]:
+            continue
+        gone_h = (t - sub["expire_at"]) / 3600
+        done = set(filter(None, sub["notified"].split(",")))
+        for i, st in enumerate(wb["steps"]):
+            key = f"wb{i}"
+            if key in done or gone_h < st["after_h"]:
                 continue
-        done.add(mark)
-        await db.run("UPDATE subs SET notified=? WHERE id=?", ",".join(sorted(done)), sub["id"])
-        await asyncio.sleep(0.05)
+            percent = st.get("percent", 0)
+            markup = _btn("Вернуться со скидкой" if percent else "Продлить подписку")
+            if percent:
+                ttl = st.get("ttl_h", 48)
+                # перевыпускаем личный купон на этот шаг
+                await db.run("DELETE FROM offers WHERE user_id=? AND source=? AND used=0", sub["user_id"], key)
+                await db.run("INSERT INTO offers(user_id,percent,source,created_at,expires_at) VALUES(?,?,?,?,?)",
+                             sub["user_id"], percent, key, t, t + ttl * 3600)
+                text = st["text"].format(percent=percent, ttl_h=st.get("ttl_h", 48), currency=cur)
+                text += f"\n\nСкидка уже закреплена за тобой и действует {st.get('ttl_h', 48)} ч."
+            else:
+                text = st["text"].format(percent=0, ttl_h=0, currency=cur)
+            if await _send(sub["user_id"], text, markup):
+                done.add(key)
+                await db.run("UPDATE subs SET notified=? WHERE id=?", ",".join(sorted(done)), sub["id"])
+                await db.log("winback", f"шаг {i} (−{percent}%)", sub["user_id"])
+                await asyncio.sleep(0.05)
+            break   # не больше одного шага воронки за проход
 
 
 SEGMENT_SQL = {
@@ -117,8 +167,10 @@ async def loop() -> None:
             await broadcasts()
             if tick % 2880 == 20:  # раз в сутки (тик — 30 с), первый раз через 10 минут после старта
                 await updates.notify_new_version()
-            if tick % 10 == 0:
+            if tick % 6 == 0:   # раз в 3 минуты
                 await reminders()
+                await winback()
+            if tick % 20 == 0:
                 await expire_payments()
         except Exception:
             log.exception("scheduler")
