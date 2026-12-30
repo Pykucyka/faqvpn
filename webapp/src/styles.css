@@ -6,19 +6,20 @@
 @import "@fontsource/pixelify-sans/latin.css";
 
 :root {
-  /* RETRO WEB 90s — индиго + оранжевый + бирюза, пиксель */
-  --bg: #231b45; --bg-2: #1a1338;
-  --card: #2c2359; --card-2: #372d6b; --line: rgba(244,236,216,.12); --line-2: rgba(244,236,216,.24);
-  --text: #f4ecd8; --text-2: #b0a6d6;
-  /* Главный акцент — тёплый оранжевый */
-  --accent: #f3863d; --accent-2: #e3702a; --accent-deep: #b5531a; --on-accent: #2a1406;
-  --teal: #46b8a6; --purple: #6a4fa0;
-  --cream: #fff3dc; --terra: #f06a5a; --sage: #46b8a6;
-  --mark: var(--accent);
-  --ok: #46b8a6; --warn: #f3c23d; --bad: #f06a5a;
-  /* Пиксельная рамка-бевель (Win95) + жёсткая тень */
-  --bevel: inset 2px 2px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.4);
-  --hard: 4px 4px 0 rgba(0,0,0,.35);
+  /* RETRO WEB 90s (по референсу): тёмный индиго фон + кремовые окна + оранжевый/бирюза */
+  --bg: #171340; --bg-2: #100c30;
+  --card: #f1e6cb; --card-2: #e6d8b6;         /* кремовые панели-окна */
+  --ink: #241d4e; --ink-2: #6c6498;            /* тёмный текст внутри кремовых окон */
+  --line: rgba(244,236,216,.14); --line-2: rgba(244,236,216,.26);
+  --text: #f3ecd6; --text-2: #b6abdf;          /* светлый текст на тёмном фоне */
+  --accent: #ef6c2a; --accent-2: #db5e1f; --accent-deep: #11112c; --on-accent: #1f1206;  /* оранжевый CTA */
+  --teal: #3bb6a3; --mint: #7fd6c2; --purple: #4c3d8f; --red: #e24a3c;
+  --cream: #f6edd6; --terra: #ef6c2a; --sage: #3bb6a3;
+  --mark: #c3561a;
+  --ok: #3bb6a3; --warn: #e6a62e; --bad: #e24a3c;
+  --frame: #11112c;                            /* тёмная пиксельная рамка окон */
+  --bevel: inset 2px 2px 0 rgba(255,255,255,.5), inset -2px -2px 0 rgba(40,28,70,.25);
+  --hard: 3px 3px 0 rgba(0,0,0,.45);
   --r: 14px; --r-sm: 10px;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
   --font: "Manrope Variable", system-ui, sans-serif;
@@ -846,3 +847,81 @@ button.item:active { transform: scale(.99); }
 /* Иконки-кружки в акцент */
 .item .ic, .tool .ic, .tile .ic { color: var(--accent); }
 .ref-ic, .banner-ic { background: var(--card-2); color: var(--accent); border: 2px solid var(--line-2); box-shadow: var(--bevel); }
+
+/* ===================== RETRO v2 — кремовые окна как на референсе (0.20) ===================== */
+/* Все панели — кремовые «окна» с тёмной рамкой и тёмным текстом внутри.
+   Хитрость: внутри карточки локально переопределяем --text/--text-2/--line на «чернильные». */
+.card, .rev-hero, .version-card, .group, .banner, .tile, .kpi, .mcard, .live, .plan, .method,
+.stats3 .card, .wallet, .ticket, .friends-hero, .sheet {
+  background: var(--card); color: var(--ink);
+  --text: var(--ink); --text-2: var(--ink-2); --line: rgba(40,33,80,.16); --line-2: rgba(40,33,80,.3);
+  border: 2px solid var(--frame); border-radius: 12px; box-shadow: var(--bevel), var(--hard);
+}
+.item .ic, .tool .ic, .tile .ic, .ref-ic { color: var(--mark); }
+
+/* Hero — окно: фиолетовая шапка с кремовым заголовком, кремовое тело, тёмная «33» */
+.hero .sub-top { background: var(--purple); border-bottom: 2px solid var(--frame); }
+.hero .sub-name { color: var(--cream); }
+.hero::before { color: rgba(255,255,255,.65); }
+.sub-days b { color: var(--ink); } .sub-days span { color: var(--ink-2); }
+
+/* Кнопки на кремовом: оранжевая основная (светлый текст), ghost — тёплый беж */
+.btn { border: 2px solid var(--frame); border-radius: 10px; box-shadow: var(--bevel), 3px 3px 0 rgba(40,28,70,.3); }
+.btn:active { transform: translate(2px, 2px); box-shadow: var(--bevel); }
+.btn.primary { background: var(--accent); color: #fff3e4; border-color: var(--frame); }
+.btn.primary:active { background: var(--accent-2); }
+.btn.ghost { background: var(--card-2); color: var(--ink); }
+.btn.link { border: 0; box-shadow: none; color: var(--mark); }
+.btn.link:active { transform: none; }
+
+/* Бейдж «Активна» — мятная плашка с тёмным текстом */
+.pill { border: 2px solid var(--frame); border-radius: 8px; box-shadow: var(--bevel); }
+.pill.ok, .pill.ok.furry { background: var(--mint); color: #0e3029; }
+.pill.warn { background: var(--warn); color: #2a1e04; } .pill.bad { background: var(--bad); color: #fff; }
+
+/* Сегменты/чипы на кремовом */
+.seg { background: var(--card-2); } .seg button, .chip { border: 2px solid var(--frame); border-radius: 8px; box-shadow: var(--bevel); background: var(--card); color: var(--ink); }
+.seg button.on, .chip.on { background: var(--accent); color: #fff3e4; }
+
+/* Полоса срока/прогресс — оранжевая в тёмной рамке */
+.period, .meter i, .progress { border: 2px solid var(--frame); background: #d8c9a6; border-radius: 4px; }
+.period i, .meter i.on, .progress i { background: var(--accent); border-radius: 0; }
+
+/* Серверные чипы — кремовые окошки с тёмным текстом и точкой-пингом */
+.srv { background: var(--card); color: var(--ink); border: 2px solid var(--frame); box-shadow: var(--bevel); }
+
+/* Купон скидки */
+.ticket { border-color: var(--frame); } .ticket .tx b { color: var(--ink); } .ticket .tx small { color: var(--ink-2); }
+.ticket-stub { background: var(--accent); width: 6px; } .ticket-go { color: var(--mark); }
+
+/* Строки-пункты (Не работает VPN, Поддержка) — разделители тёмные */
+.item + .item { border-top: 1px solid rgba(40,33,80,.14); }
+.chev { color: var(--ink-2); }
+
+/* Код/ссылка — «терминал»: тёмное окно, мятный моно-текст */
+.code { background: var(--bg-2); color: var(--mint); border: 2px solid var(--frame); box-shadow: var(--bevel); }
+
+/* Нижняя навигация и верхний хедер — на тёмном фоне светлый текст, активное оранжевое */
+.tabbar, .nav { background: var(--bg-2); border-top: 2px solid var(--frame); color: var(--text-2); }
+.tabbar button, .nav button { color: var(--text-2); }
+.tabbar button.on, .nav button.on { color: var(--accent); }
+.tabbar button.on .ic, .nav button.on .ic { color: var(--accent); }
+.tabbar button.on::before, .nav button.on::before { background: var(--accent); }
+
+/* Кошелёк-делитель и крупные цифры тёмные */
+.wallet-v, .balance-card b { color: var(--ink); } .wallet-div { background: rgba(40,33,80,.25); width: 2px; }
+.friends-hero { background: var(--card); } .friends-hero b { color: var(--mark); } .friends-hero p { color: var(--ink-2); }
+
+/* Бренд-пилл справа вверху — оранжевое окошко */
+.brandmark { background: var(--card); color: var(--ink); border: 2px solid var(--frame); box-shadow: var(--bevel); }
+.brandmark .mark { background: var(--accent); color: #fff3e4; border-radius: 6px; }
+.ava, .ava.big { border: 2px solid var(--frame); box-shadow: var(--bevel); border-radius: 10px; }
+
+/* Шаги подключения на кремовом фоне листа */
+.step + .step { border-top: 1px solid rgba(40,33,80,.14); }
+.step .muted { color: var(--ink-2); }
+.sheet h2, .sheet h3 { color: var(--ink); } .sheet .sub { color: var(--ink-2); }
+.sheet-x { background: var(--card-2); color: var(--ink); border: 2px solid var(--frame); }
+.grab { background: rgba(40,33,80,.3); }
+.app-chip { background: var(--card-2); color: var(--ink); border: 2px solid var(--frame); }
+.method-tx small, .plan small, .fine, .muted, .hint { color: var(--ink-2); }
