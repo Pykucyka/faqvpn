@@ -6,7 +6,12 @@ from pydantic import BaseModel
 
 from fastapi import Request
 
-from .. import config, core, db, license, panels, payments, settings
+import re
+from pathlib import Path
+
+from fastapi.responses import FileResponse
+
+from .. import config, core, db, license, panels, payments, settings, tg
 from .deps import fresh_user, tg_user
 
 router = APIRouter(prefix="/api/app")
@@ -231,6 +236,34 @@ async def docs(name: str):
 # ---------- сервер лицензий ----------
 public = APIRouter()
 _hits: dict = {}
+
+
+@public.post("/api/license/free")
+async def license_free(request: Request):
+    """Выдать бесплатный ключ по подписанному initData любого пользователя основного демо-бота."""
+    if not license.SERVER:
+        raise HTTPException(404)
+    u = tg.check_init_data(request.headers.get("x-init-data", ""))
+    if not u:
+        raise HTTPException(401)
+    lic = await license.issue_free(u["id"])
+    return {"key": lic["key"], "plan": lic["plan"]}
+
+
+@public.get("/api/dist/{key}/{name}")
+async def dist(key: str, name: str):
+    """Отдать сборку только по валидному ключу. Иначе 403 — без ключа кода не получить."""
+    if not license.SERVER:
+        raise HTTPException(404)
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or ".." in name:
+        raise HTTPException(400)
+    if not await license.key_can_download(key):
+        raise HTTPException(403, "Нужен действующий ключ FAQ VPN")
+    path = Path(license.DIST_DIR) / name
+    if not path.is_file():
+        raise HTTPException(404, "Сборка не найдена")
+    await db.run("UPDATE licenses SET last_check=? WHERE key=?", db.now(), key.strip().upper())
+    return FileResponse(path, filename=name)
 
 
 @public.post("/api/license/check")

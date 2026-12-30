@@ -31,6 +31,7 @@ GRACE = 7 * 86400
 DAY = 86400
 
 # Цены (₽). «Навсегда» со стартовой скидкой до конца января 2027.
+FREE_PLAN = {"title": "Старт", "days": 0, "price": 0, "limit": FREE_LIMIT, "note": "Бесплатно до 50 клиентов"}
 PLANS = {
     "month": {"title": "Pro · месяц", "days": 30, "price": 990, "note": "Безлимит клиентов и все обновления"},
     "year": {"title": "Pro · год", "days": 365, "price": 7900, "note": "≈ 658 ₽ в месяц — выгода 33%"},
@@ -103,7 +104,8 @@ async def status() -> dict:
         return base
     if not data.get("valid") or (data.get("expires_at") and data["expires_at"] < now):
         return {**base, "reason": data.get("reason") or "лицензия закончилась"}
-    return {"plan": data["plan"], "valid": True, "expires_at": data.get("expires_at", 0), "limit": 0, "key": base["key"],
+    lim = data.get("limit", 0)
+    return {"plan": data["plan"], "valid": lim == 0, "expires_at": data.get("expires_at", 0), "limit": lim, "key": base["key"],
             "reason": ""}
 
 
@@ -136,7 +138,9 @@ async def check(force: bool = False) -> dict:
 
 async def can_accept_new_client() -> bool:
     st = await status()
-    return st["valid"] or await active_clients() < FREE_LIMIT
+    if st["valid"]:   # Pro без лимита
+        return True
+    return await active_clients() < (st.get("limit") or FREE_LIMIT)
 
 
 async def loop() -> None:
@@ -151,6 +155,18 @@ async def loop() -> None:
 
 
 # ---------- сервер ----------
+async def issue_free(owner_id: int) -> dict:
+    """Бесплатный ключ (тариф free, лимит 50). Один на владельца — повторный запрос вернёт тот же."""
+    cur = await db.one("SELECT * FROM licenses WHERE owner_id=? AND status='active' ORDER BY (plan!='free'), created_at DESC LIMIT 1", owner_id)
+    if cur:
+        return cur
+    k = new_key()
+    await db.run("INSERT INTO licenses(key,plan,owner_id,expires_at,status,created_at,note) VALUES(?,?,?,?,?,?,?)",
+                 k, "free", owner_id, 0, "active", db.now(), "бесплатный")
+    await db.log("license", f"бесплатный ключ {k}", owner_id)
+    return await db.one("SELECT * FROM licenses WHERE key=?", k)
+
+
 def new_key() -> str:
     raw = secrets.token_hex(10).upper()
     return "FAQ-" + "-".join(raw[i:i + 5] for i in range(0, 20, 5))
@@ -184,7 +200,7 @@ async def answer(body: dict) -> dict:
     bot_id = int(body.get("bot_id") or 0)
     lic = await db.one("SELECT * FROM licenses WHERE key=?", k)
     now = db.now()
-    data = {"key": k, "valid": False, "plan": "free", "expires_at": 0, "bot_id": bot_id, "valid_until": now + GRACE, "reason": ""}
+    data = {"key": k, "valid": False, "plan": "free", "expires_at": 0, "limit": FREE_LIMIT, "bot_id": bot_id, "valid_until": now + GRACE, "reason": ""}
     if not lic:
         data["reason"] = "ключ не найден"
     elif not bot_id:
@@ -197,19 +213,38 @@ async def answer(body: dict) -> dict:
         if not lic["bot_id"]:
             await db.run("UPDATE licenses SET bot_id=?, bot_username=? WHERE key=?", bot_id, str(body.get("bot_username", ""))[:64], k)
         expired = lic["expires_at"] and lic["expires_at"] < now
-        data.update(valid=not expired, plan=lic["plan"], expires_at=lic["expires_at"],
-                    reason="лицензия закончилась — продли её" if expired else "")
+        is_free = lic["plan"] == "free"
+        data.update(valid=(not expired) or is_free, plan=lic["plan"], expires_at=lic["expires_at"],
+                    limit=FREE_LIMIT if is_free else 0,
+                    reason="лицензия закончилась — продли её" if expired and not is_free else "")
     if lic:
         await db.run("UPDATE licenses SET last_check=?, version=?, domain=?, clients=? WHERE key=?", now,
                      str(body.get("version", ""))[:16], str(body.get("domain", ""))[:120], int(body.get("clients") or 0), k)
     return sign(data)
 
 
+def _plan_title(plan: str) -> str:
+    return (PLANS.get(plan) or FREE_PLAN)["title"]
+
+
 def install_text(lic: dict) -> str:
     exp = "навсегда" if not lic["expires_at"] else time.strftime("до %d.%m.%Y", time.localtime(lic["expires_at"]))
-    return (f"🔑 <b>Твоя лицензия FAQ VPN</b> — {PLANS[lic['plan']]['title']}, {exp}\n\n<code>{lic['key']}</code>\n\n"
+    return (f"🔑 <b>Твой ключ FAQ VPN</b> — {_plan_title(lic['plan'])}{'' if lic['plan']=='free' else ', ' + exp}\n\n<code>{lic['key']}</code>\n\n"
             "<b>Новая установка</b> — на сервере с Ubuntu:\n"
             "<code>curl -fsSL https://raw.githubusercontent.com/Pykucyka/faqvpn/main/install.sh | sudo bash</code>\n"
             "Мастер спросит ключ — вставь его.\n\n"
             "<b>Уже стоит</b> — в своём боте: /admin → Ещё → Система → Лицензия → вставь ключ.\n\n"
             "Ключ привязывается к одному боту при первой проверке.")
+
+
+DIST_DIR = os.getenv("DIST_DIR", str(config.DATA_DIR / "dist"))
+
+
+async def key_can_download(key: str) -> bool:
+    """Можно ли этому ключу качать сборку: активен, бесплатный или не истёкший Pro."""
+    lic = await db.one("SELECT * FROM licenses WHERE key=?", key.strip().upper())
+    if not lic or lic["status"] != "active":
+        return False
+    if lic["plan"] == "free" or lic["expires_at"] == 0:
+        return True
+    return lic["expires_at"] > db.now()

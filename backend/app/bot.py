@@ -70,9 +70,13 @@ async def on_message(m: dict) -> None:
         if arg == "license" and config.PUBLIC_URL:
             from . import license
             if license.SERVER:
+                lic = await license.issue_free(u["id"])
                 await tg.safe("sendMessage", chat_id=u["id"], parse_mode="HTML",
-                              text="<b>FAQ VPN для своего VPN-сервиса</b>\nБесплатно до 50 клиентов, Pro — безлимит и все обновления.",
-                              reply_markup={"inline_keyboard": [[{"text": "Выбрать лицензию", "style": "primary",
+                              text="<b>FAQ VPN — свой VPN-сервис за минуту</b>\nБесплатно до 50 клиентов. Вот твой ключ для установки:\n\n"
+                                   f"<code>{lic['key']}</code>\n\nУстановка на сервер Ubuntu:\n"
+                                   "<code>curl -fsSL https://raw.githubusercontent.com/Pykucyka/faqvpn/main/install.sh | sudo bash</code>\n"
+                                   "Мастер спросит этот ключ. Нужно больше 50 клиентов — тариф Pro в кнопке ниже.",
+                              reply_markup={"inline_keyboard": [[{"text": "Тарифы Pro", "style": "primary",
                                                                   "web_app": {"url": config.PUBLIC_URL + "/?open=license"}}]]})
                 return
         if arg.startswith("promo_"):
