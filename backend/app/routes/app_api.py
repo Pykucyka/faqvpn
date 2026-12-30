@@ -1,5 +1,7 @@
 """API клиентского Mini App."""
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
 from pydantic import BaseModel
 
 from fastapi import Request
@@ -85,7 +87,7 @@ async def promo(body: PromoIn, user: dict = Depends(tg_user)):
 
 
 class CheckoutIn(BaseModel):
-    kind: str = "plan"          # plan | topup | license
+    kind: Literal["plan", "topup", "license"] = "plan"
     license_plan: str = ""      # month | year | lifetime
     plan_id: int | None = None
     amount: int = 0             # для topup
@@ -133,7 +135,7 @@ async def checkout(body: CheckoutIn, user: dict = Depends(tg_user)):
         raise HTTPException(400, "Это демо — ключи VPN здесь ненастоящие, оплата только тестовая")
     if promo_row and not await core.use_promo(promo_row["code"], user["id"]):
         raise HTTPException(400, "Промокод уже использован")
-    pid = await core.create_payment(user["id"], amount, body.method, body.kind, plan["id"] if plan else None,
+    pid = await core.create_payment(user["id"], amount, body.method, "plan" if plan else "topup", plan["id"] if plan else None,
                                     promo_row["code"] if promo_row else None)
     try:
         res = await payments.create(body.method, pid, amount, title)

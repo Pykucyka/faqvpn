@@ -98,7 +98,8 @@ async def status() -> dict:
     now = db.now()
     base = {"plan": "free", "valid": False, "expires_at": 0, "limit": FREE_LIMIT, "key": k[:6] + "…" if k else "",
             "reason": "" if not k else (await db.kv_get("license_reason", ""))}
-    if not k or not data or data.get("key") != k or data.get("valid_until", 0) < now:
+    my_bot = (await db.kv_get("bot_me", {})).get("id", 0)
+    if not k or not data or data.get("key") != k or data.get("valid_until", 0) < now or data.get("bot_id") != my_bot:
         return base
     if not data.get("valid") or (data.get("expires_at") and data["expires_at"] < now):
         return {**base, "reason": data.get("reason") or "лицензия закончилась"}
@@ -186,12 +187,14 @@ async def answer(body: dict) -> dict:
     data = {"key": k, "valid": False, "plan": "free", "expires_at": 0, "bot_id": bot_id, "valid_until": now + GRACE, "reason": ""}
     if not lic:
         data["reason"] = "ключ не найден"
+    elif not bot_id:
+        data["reason"] = "не указан бот — проверка ключа идёт из установленного бота"
     elif lic["status"] != "active":
         data["reason"] = "ключ отозван"
-    elif lic["bot_id"] and bot_id and lic["bot_id"] != bot_id:
+    elif lic["bot_id"] and lic["bot_id"] != bot_id:
         data["reason"] = "ключ уже привязан к другому боту — напиши в поддержку, чтобы перенести"
     else:
-        if not lic["bot_id"] and bot_id:
+        if not lic["bot_id"]:
             await db.run("UPDATE licenses SET bot_id=?, bot_username=? WHERE key=?", bot_id, str(body.get("bot_username", ""))[:64], k)
         expired = lic["expires_at"] and lic["expires_at"] < now
         data.update(valid=not expired, plan=lic["plan"], expires_at=lic["expires_at"],

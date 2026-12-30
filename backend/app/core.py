@@ -243,7 +243,14 @@ async def apply_paid(payment_id: int, ext_id: str = "") -> bool:
     uid = pay["user_id"]
     if pay["kind"].startswith("lic_"):
         from . import license
-        lic = await license.issue(uid, pay["kind"][4:], payment_id)
+        plan = pay["kind"][4:]
+        # защита в глубину: лицензия — только на сервере лицензий, известный тариф, Stars (или тест админа), полная сумма
+        if (not license.SERVER or plan not in license.PLANS or pay["amount"] < min(license.PLANS[plan]["price"], license.plan_price(plan))
+                or not (pay["method"] == "stars" or (pay["method"] == "demo" and is_admin(uid)))):
+            await db.run("UPDATE payments SET status='error' WHERE id=?", payment_id)
+            await db.log("error", f"подозрительная оплата лицензии #{payment_id}", uid)
+            return False
+        lic = await license.issue(uid, plan, payment_id)
         await tg.safe("sendMessage", chat_id=uid, parse_mode="HTML", text=license.install_text(lic),
                       link_preview_options={"is_disabled": True})
         await db.log("pay", f"{pay['amount']}{s['currency']} {pay['method']} лицензия {pay['kind'][4:]}", uid)

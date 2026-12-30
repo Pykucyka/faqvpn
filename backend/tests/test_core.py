@@ -327,6 +327,7 @@ async def test_license_server_binds_and_signs(lic_keys):
 async def test_client_status_free_limit_and_grace(lic_keys, monkeypatch):
     lic = await lic_keys.issue(7, "month")
     await db.kv_set("license_key", lic["key"])
+    await db.kv_set("bot_me", {"id": 9, "username": "pxbot"})
     await db.kv_set("license_token", await lic_keys.answer({"key": lic["key"], "bot_id": 9}))
     st = await lic_keys.status()
     assert st["valid"] and st["plan"] == "month"
@@ -365,3 +366,19 @@ async def test_license_stars_forced_and_demo_plans_test_only(lic_keys, monkeypat
     assert r.status_code == 200 and r.json()["invoice"]   # Stars для лицензий работают и без настройки кассы
     r = await client.post("/api/app/checkout", headers=h, json={"kind": "plan", "plan_id": 1, "method": "stars"})
     assert r.status_code == 400   # ненастоящий VPN в демо за настоящие деньги не продаём
+
+
+async def test_internal_payment_kind_rejected(lic_keys, monkeypatch, client):
+    monkeypatch.setattr(lic_keys, "SERVER", True)
+    h = {"X-Init-Data": init_data(302)}
+    r = await client.post("/api/app/checkout", headers=h, json={"kind": "lic_lifetime", "amount": 100, "method": "demo"})
+    assert r.status_code == 422   # внутренние типы платежей снаружи не принимаются
+    pid = await core.create_payment(302, 100, "demo", "lic_lifetime")   # даже если такая запись появится
+    assert not await core.apply_paid(pid, "x")
+    assert not await db.val("SELECT COUNT(*) FROM licenses WHERE owner_id=302")
+
+
+async def test_license_requires_bot_id(lic_keys):
+    lic = await lic_keys.issue(43, "month")
+    d = lic_keys.verify(await lic_keys.answer({"key": lic["key"], "bot_id": 0}))
+    assert not d["valid"]
