@@ -254,3 +254,18 @@ async def test_non_admin_cannot_trigger_update(monkeypatch):
     await bot.on_callback({"id": "q", "from": {"id": 777, "first_name": "X"}, "data": "upd:go",
                            "message": {"message_id": 3, "chat": {"id": 777}}})
     assert not updates.REQUEST.exists()
+
+
+async def test_report_after_restart_waits_for_result(monkeypatch):
+    import asyncio, json as _j
+    from app import updates
+    updates.STATUS.write_text(_j.dumps({"state": "running", "at": int(__import__("time").time())}))
+    real_sleep = asyncio.sleep
+    async def fast_sleep(_):
+        updates.STATUS.write_text(_j.dumps({"state": "done", "version": "9.9.9", "reported": False}))
+        await real_sleep(0)
+    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+    await updates.report_after_restart()
+    assert any(m == "sendMessage" and "обновлена" in p["text"] for m, p in SENT)
+    assert _j.loads(updates.STATUS.read_text())["reported"] is True
+    updates.STATUS.unlink()

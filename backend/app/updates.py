@@ -103,8 +103,14 @@ def release_text(note: dict) -> str:
 
 
 async def report_after_restart() -> None:
-    """После перезапуска сообщаем админам, чем закончилось обновление (один раз)."""
-    st = status()
+    """После перезапуска сообщаем админам, чем закончилось обновление (один раз).
+    Сервис поднимается раньше, чем апдейтер запишет итог, поэтому ждём его до 3 минут."""
+    import asyncio
+    for _ in range(60):
+        st = status()
+        if st.get("state") != "running" or time.time() - st.get("at", 0) > 900:
+            break
+        await asyncio.sleep(3)
     if st.get("state") not in ("done", "error") or st.get("reported") is not False:
         return
     st["reported"] = True
