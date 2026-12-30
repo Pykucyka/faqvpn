@@ -36,7 +36,7 @@ def seed():
     httpx.get(f"http://127.0.0.1:{PORT}/api/app/me", headers=h)
     r = httpx.post(f"http://127.0.0.1:{PORT}/api/app/checkout", headers=h, json={"kind": "plan", "plan_id": 2, "method": "demo"})
     httpx.post(f"http://127.0.0.1:{PORT}/api/app/pay/{r.json()['payment_id']}/demo", headers=h)
-    db = sqlite3.connect(Path(data) / "proxima.sqlite3")
+    db = sqlite3.connect(Path(data) / "faqvpn.sqlite3")
     now = int(time.time())
     names = ["Аня", "Макс", "Олег", "Катя", "Дима", "Лиза", "Игорь", "Соня", "Артём", "Вера"]
     for i in range(180):
@@ -83,6 +83,9 @@ def shoot():
                 for sheet in ("plans", "connect"):
                     pg.goto(base + f"/?open={sheet}"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
                     pg.screenshot(path=str(OUT / f"{theme}-{sheet}.png"))
+                pg.goto(base + "/?open=plans"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(700)
+                pg.get_by_text("Тестовая оплата").click(); pg.locator(".sheet").get_by_role("button", name="Оплатить").click()
+                pg.wait_for_timeout(1500); pg.screenshot(path=str(OUT / f"{theme}-success.png"))
             pg.goto(base + "/?open=admin"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
             pg.screenshot(path=str(OUT / f"{theme}-admin.png"))
             if theme in ("lime", "lime-light"):

@@ -11,7 +11,7 @@ from .routes import admin_api, app_api, hooks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
-log = logging.getLogger("proxima")
+log = logging.getLogger("faqvpn")
 DEFAULT_MEDIA = config.BASE / "assets"
 
 
@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     if config.BOT_TOKEN:
         from . import updates
         tasks.append(asyncio.create_task(updates.report_after_restart()))
-    log.info("Proxima %s started%s", __version__, " (demo)" if config.DEMO_MODE else "")
+    log.info("FAQ VPN %s started%s", __version__, " (demo)" if config.DEMO_MODE else "")
     yield
     for t in tasks:
         t.cancel()

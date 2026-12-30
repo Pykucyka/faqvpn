@@ -44,8 +44,24 @@ async def dashboard(a: dict = Depends(admin)):
                                     t, t + 3 * DAY),
         "trial_conversion": round(payers / trials * 100, 1) if trials else 0,
         "payers": payers, "series": series,
+        "setup": await _setup(),
         "log": _mask_log(await db.all("SELECT at, kind, user_id, text FROM log ORDER BY id DESC LIMIT 30"), a),
         "readonly": a["readonly"], "demo": config.DEMO_MODE,
+    }
+
+
+async def _setup() -> dict:
+    """Чек-лист запуска для нового владельца."""
+    saved = await db.kv_get("settings", {})
+    conf = await payments.conf()
+    main = await db.one("SELECT text, media_path FROM screens WHERE key='main'") or {}
+    default_main = settings.DEFAULT_SCREENS[0]
+    return {
+        "panel": bool(await db.val("SELECT COUNT(*) FROM panels WHERE active=1 AND kind!='demo'")),
+        "kassa": any(v.get("enabled") for k, v in conf.items() if k != "demo"),
+        "brand": "brand" in saved,
+        "screen": main.get("text") != default_main["text"] or main.get("media_path") != default_main["media_path"],
+        "support": saved.get("support_url", "https://t.me/").rstrip("/") not in ("https://t.me", ""),
     }
 
 
@@ -593,7 +609,7 @@ async def system_backup(a: dict = Depends(admin)):
     import sqlite3
     bdir = config.DATA_DIR / "backups"
     bdir.mkdir(exist_ok=True)
-    name = time.strftime("proxima-%Y%m%d-%H%M%S.sqlite3")
+    name = time.strftime("faqvpn-%Y%m%d-%H%M%S.sqlite3")
     src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(bdir / name)
     with dst:
         src.backup(dst)

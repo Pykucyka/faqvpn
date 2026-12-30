@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="brand/avatar.png" width="112" alt="Proxima" />
+<img src="brand/avatar.png" width="112" alt="FAQ VPN" />
 
-# Proxima
+# FAQ VPN
 
 **Бот и Mini App для продажи VPN-подписок на своей инфраструктуре.**
 Минималистичный бот, кабинет в стиле нативного Telegram, админка с полным конструктором,
@@ -78,7 +78,7 @@ Remnawave / 3x-ui / Marzban, кассы и сайт в два клика.
 Telegram Stars (без договора), Crypto Bot, ЮKassa, тестовая оплата. Зачисление идемпотентное: повторный вебхук не начислит дважды. Тело вебхука ЮKassa не принимается на веру — статус перепроверяется в кассе.
 
 ### Сайт в два клика
-В админке: домен → «этот сервер» или «другой» (IP + пароль или SSH-ключ) → «Развернуть». Proxima сама поставит Caddy, выложит лендинг с тарифами, вопросами и документами в цветах твоей темы и выпустит HTTPS. Пароль используется один раз и не сохраняется.
+В админке: домен → «этот сервер» или «другой» (IP + пароль или SSH-ключ) → «Развернуть». FAQ VPN сама поставит Caddy, выложит лендинг с тарифами, вопросами и документами в цветах твоей темы и выпустит HTTPS. Пароль используется один раз и не сохраняется.
 
 ### Партнёрка и рост
 Процент с каждой оплаты приглашённого на баланс пригласившего, бонусные дни другу, метки источников трафика (`?start=src_tiktok`).
@@ -90,7 +90,7 @@ Telegram Stars (без договора), Crypto Bot, ЮKassa, тестовая 
 **Нужно:** сервер с Ubuntu 22.04+ или Debian 12 (1 ГБ RAM хватает), домен и бот от [@BotFather](https://t.me/BotFather).
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Pykucyka/proxima/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Pykucyka/faqvpn/main/install.sh | sudo bash
 ```
 
 Мастер установки проведёт по шагам, около двух минут:
@@ -109,7 +109,7 @@ curl -fsSL https://raw.githubusercontent.com/Pykucyka/proxima/main/install.sh | 
 
 - **В боте:** `/update` → «Обновить». Бот перезапустится и напишет, что всё готово.
 - **В админке:** Ещё → Система → «Обновить до X». Видно, что нового, и прогресс.
-- **На сервере:** `proxima update`.
+- **На сервере:** `faqvpn update`.
 
 О новой версии бот сообщит сам — один раз, с кнопкой.
 
@@ -117,15 +117,15 @@ curl -fsSL https://raw.githubusercontent.com/Pykucyka/proxima/main/install.sh | 
 
 | Команда | Что делает |
 |---|---|
-| `proxima status` | версия, сервис, вебхук, размер базы |
-| `proxima update` | обновиться до последнего релиза |
-| `proxima check` | есть ли обновление |
-| `proxima doctor` | диагностика: токен, DNS, HTTPS, диск |
-| `proxima logs` | логи в реальном времени |
-| `proxima backup` / `restore` | бэкап базы / восстановление |
-| `proxima config` | изменить настройки и перезапустить |
-| `proxima restart` · `stop` · `start` | управление сервисом |
-| `proxima uninstall` | удалить (база останется) |
+| `faqvpn status` | версия, сервис, вебхук, размер базы |
+| `faqvpn update` | обновиться до последнего релиза |
+| `faqvpn check` | есть ли обновление |
+| `faqvpn doctor` | диагностика: токен, DNS, HTTPS, диск |
+| `faqvpn logs` | логи в реальном времени |
+| `faqvpn backup` / `restore` | бэкап базы / восстановление |
+| `faqvpn config` | изменить настройки и перезапустить |
+| `faqvpn restart` · `stop` · `start` | управление сервисом |
+| `faqvpn uninstall` | удалить (база останется) |
 
 <details>
 <summary><b>Установка вручную, без мастера</b></summary>
@@ -136,13 +136,13 @@ cd ../webapp && npm ci && npx vite build
 cd ../backend && cp ../.env.example .env   # заполни BOT_TOKEN, ADMIN_IDS, PUBLIC_URL, SECRET
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
-Перед ним поставь Caddy или nginx с HTTPS на `127.0.0.1:8080`. Без `PUBLIC_URL` бот работает через long polling, но Mini App недоступен. Пример юнита systemd: [`deploy/proxima.service`](deploy/proxima.service).
+Перед ним поставь Caddy или nginx с HTTPS на `127.0.0.1:8080`. Без `PUBLIC_URL` бот работает через long polling, но Mini App недоступен. Пример юнита systemd: [`deploy/faqvpn.service`](deploy/faqvpn.service).
 </details>
 
 <details>
 <summary><b>Подключение панелей — подробно</b></summary>
 
-**Remnawave.** Панель → API Tokens → создать токен. В Proxima: адрес панели и токен. После сохранения нажми «Загрузить сквады» и отметь нужные — новые клиенты попадут в них.
+**Remnawave.** Панель → API Tokens → создать токен. В FAQ VPN: адрес панели и токен. После сохранения нажми «Загрузить сквады» и отметь нужные — новые клиенты попадут в них.
 
 **3x-ui.** Адрес панели вместе с секретным путём (`https://host:2053/abc`), логин и пароль, ID инбаунда (виден в списке инбаундов) и адрес подписок (`https://host:2096/sub`) — из настроек подписки в 3x-ui.
 
@@ -203,7 +203,7 @@ cd backend && .venv/bin/pip install pytest pytest-asyncio && .venv/bin/python -m
 
 ## Сообщество
 
-Вопросы, идеи, баги и витрина ботов — в [чате Proxima](https://t.me/+LxcBxSly34k2NzIy). Каждый релиз публикуется в топике «Новости».
+Вопросы, идеи, баги и витрина ботов — в [чате FAQ VPN](https://t.me/+LxcBxSly34k2NzIy). Каждый релиз публикуется в топике «Новости».
 
 ## Лицензия
 

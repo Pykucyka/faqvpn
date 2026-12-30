@@ -16,8 +16,8 @@ COPY backend/app ./app
 COPY backend/assets ./assets
 COPY CHANGELOG.md /app/CHANGELOG.md
 COPY --from=web /web/dist /app/webapp/dist
-RUN useradd -r -u 10001 proxima && mkdir -p /data /sites && chown proxima /data /sites
-USER proxima
+RUN useradd -r -u 10001 faqvpn && mkdir -p /data /sites && chown faqvpn /data /sites
+USER faqvpn
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health')"
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips=*", "--no-access-log"]

@@ -1,7 +1,7 @@
 """Обновления: какая версия последняя, что в ней нового, и запуск обновления на сервере.
 
-Обновление делает сам сервер (CLI `proxima update`): приложение только кладёт файл-заявку
-data/update.request, а системный юнит proxima-updater его видит. Прогресс — в data/update.json.
+Обновление делает сам сервер (CLI `faqvpn update`): приложение только кладёт файл-заявку
+data/update.request, а системный юнит faqvpn-updater его видит. Прогресс — в data/update.json.
 """
 import json
 import logging
@@ -14,7 +14,7 @@ import httpx
 from . import __version__, config, db, tg
 
 log = logging.getLogger("updates")
-REPO = os.getenv("PROXIMA_REPO", "Pykucyka/proxima")
+REPO = os.getenv("FAQVPN_REPO") or os.getenv("PROXIMA_REPO") or "Pykucyka/faqvpn"
 REQUEST = config.DATA_DIR / "update.request"
 STATUS = config.DATA_DIR / "update.json"
 _cache: dict = {"at": 0, "data": None}
@@ -22,7 +22,7 @@ _cache: dict = {"at": 0, "data": None}
 
 def available() -> bool:
     """Можно ли обновляться из бота (установлено через установщик — есть системный юнит)."""
-    return os.getenv("PROXIMA_UPDATER") == "1"
+    return "1" in (os.getenv("FAQVPN_UPDATER"), os.getenv("PROXIMA_UPDATER"))  # второе — установки до переименования
 
 
 def vtuple(v: str) -> tuple:
@@ -55,7 +55,7 @@ async def latest(force: bool = False) -> dict:
         return _cache["data"]
     data = {"current": __version__, "latest": __version__, "notes": [], "error": ""}
     try:
-        async with httpx.AsyncClient(timeout=10, headers={"Accept": "application/vnd.github+json"}) as c:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=True, headers={"Accept": "application/vnd.github+json"}) as c:
             r = await c.get(f"https://api.github.com/repos/{REPO}/releases/latest")
             tag = r.json().get("tag_name", "") if r.status_code == 200 else ""
             ref = tag or "main"
@@ -82,7 +82,7 @@ def status() -> dict:
 
 def request(by: int) -> str:
     if not available():
-        return "Обновление из бота работает, когда Proxima установлена через установщик. На сервере: proxima update"
+        return "Обновление из бота работает, когда FAQ VPN установлена через установщик. На сервере: faqvpn update"
     st = status()
     if st.get("state") == "running" and time.time() - st.get("at", 0) < 900:
         return "Обновление уже идёт"
@@ -119,8 +119,8 @@ async def report_after_restart() -> None:
     except OSError:
         return
     ok = st["state"] == "done"
-    text = (f"✅ Proxima обновлена до <b>{__version__}</b>." if ok else f"❌ Обновление не удалось: {st.get('message', '')}\n"
-            "На сервере: <code>proxima logs</code>")
+    text = (f"✅ FAQ VPN обновлена до <b>{__version__}</b>." if ok else f"❌ Обновление не удалось: {st.get('message', '')}\n"
+            "На сервере: <code>faqvpn logs</code>")
     for a in config.ADMIN_IDS:
         await tg.safe("sendMessage", chat_id=a, text=text, parse_mode="HTML")
 
@@ -131,7 +131,7 @@ async def notify_new_version() -> None:
     if not data["has_update"] or await db.kv_get(f"update_notified:{data['latest']}"):
         return
     await db.kv_set(f"update_notified:{data['latest']}", True)
-    text = "🚀 <b>Вышла новая версия Proxima</b>\n\n" + "\n\n".join(release_text(n) for n in data["notes"][:3])
+    text = "🚀 <b>Вышла новая версия FAQ VPN</b>\n\n" + "\n\n".join(release_text(n) for n in data["notes"][:3])
     kb = {"inline_keyboard": [[{"text": f"Обновить до {data['latest']}", "callback_data": "upd:go", "style": "primary"}]]} \
         if available() else None
     for a in config.ADMIN_IDS:

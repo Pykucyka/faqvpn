@@ -208,7 +208,7 @@ async def admin_command(u: dict, cmd: str, arg: str, m: dict) -> None:
             kb = {"inline_keyboard": [[{"text": f"Обновить до {data['latest']}", "callback_data": "upd:go",
                                         "style": "primary"}]]} if updates.available() else None
             if not updates.available():
-                text += "\n\nНа сервере: <code>proxima update</code>"
+                text += "\n\nНа сервере: <code>faqvpn update</code>"
             await tg.safe("sendMessage", chat_id=uid, text=text[:4000], parse_mode="HTML", reply_markup=kb)
     elif cmd == "/community":
         await say(await community.setup_topics())

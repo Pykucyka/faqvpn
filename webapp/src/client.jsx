@@ -89,8 +89,9 @@ export function Client({ me, reload, open: initial }) {
       </div>
 
       <Sheet open={sheet === "connect"} onClose={close}><Connect me={me} qr={payload === "qr"} /></Sheet>
-      <Sheet open={sheet === "plans"} onClose={close}><Plans me={me} reload={reload} done={close} /></Sheet>
-      <Sheet open={sheet === "topup"} onClose={close}><Topup me={me} reload={reload} done={close} /></Sheet>
+      <Sheet open={sheet === "plans"} onClose={close}><Plans me={me} reload={reload} done={() => go("success", "plan")} /></Sheet>
+      <Sheet open={sheet === "topup"} onClose={close}><Topup me={me} reload={reload} done={() => go("success", "topup")} /></Sheet>
+      <Sheet open={sheet === "success"} onClose={close}><Success me={me} kind={payload} go={go} close={close} /></Sheet>
       <Sheet open={sheet === "devices"} onClose={close}><Devices /></Sheet>
       <Sheet open={sheet === "ref"} onClose={close}><Ref me={me} /></Sheet>
       <Sheet open={sheet === "promo"} onClose={close}><Promo reload={reload} done={close} /></Sheet>
@@ -161,30 +162,62 @@ function Connect({ me, qr }) {
 }
 
 /* ---------- тарифы и оплата ---------- */
+const METHOD_INFO = {
+  balance: { name: "С баланса", note: (me) => `На балансе ${money(me.user.balance, me.settings.currency)}`, logo: <span class="pay-logo ic-logo"><Icon name="wallet" size={18} cls="" /></span> },
+  stars: { name: "Telegram Stars", note: () => "Звёзды Telegram, оплата в один тап", logo: <span class="pay-logo"><img src="/pay-stars.svg" alt="" /></span> },
+  yookassa: { name: "Карта или СБП", note: () => "МИР, Visa, Mastercard, СБП", logo: <span class="pay-logo duo"><img src="/pay-mir.svg" alt="" /><img src="/pay-sbp.svg" alt="" /></span> },
+  cryptobot: { name: "Криптовалюта", note: () => "USDT, TON и другие через Crypto Bot", logo: <span class="pay-logo crypto">₮</span> },
+  demo: { name: "Тестовая оплата", note: () => "Без денег — чтобы посмотреть, как всё работает", logo: <span class="pay-logo ic-logo"><Icon name="check" size={18} cls="" /></span> },
+};
+
 function Methods({ me, value, onChange, allowBalance, price }) {
-  const list = [...(allowBalance ? [{ id: "balance", title: `С баланса · ${money(me.user.balance, me.settings.currency)}` }] : []), ...me.methods];
+  const list = [...(allowBalance ? [{ id: "balance" }] : []), ...me.methods];
   if (!list.length) return <p class="muted">Оплата пока не настроена. Напиши в поддержку.</p>;
   return (
     <div class="methods">
-      {list.map((m) => (
-        <button key={m.id} class={`method${value === m.id ? " on" : ""}`} disabled={m.id === "balance" && me.user.balance < price}
-          onClick={() => onChange(m.id)} style={m.id === "balance" && me.user.balance < price ? "opacity:.5" : ""}>
-          <span class="radio" /><span>{m.title}</span>
-        </button>
-      ))}
+      {list.map((m) => {
+        const info = METHOD_INFO[m.id] || { name: m.title, note: () => "", logo: <span class="pay-logo" /> };
+        const off = m.id === "balance" && me.user.balance < price;
+        return (
+          <button key={m.id} class={`method${value === m.id ? " on" : ""}${off ? " off" : ""}`} disabled={off} onClick={() => onChange(m.id)}>
+            {info.logo}
+            <span class="method-tx"><b>{info.name}</b><small>{off ? "Не хватает на балансе" : info.note(me)}</small></span>
+            <span class="radio" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Success({ me, kind, go, close }) {
+  const sub = me.sub;
+  return (
+    <div class="success">
+      <svg class="success-mark" viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="40" r="36" class="ring" /><circle cx="40" cy="40" r="36" class="draw" /><path d="M25 41l10 10 21-22" class="draw" />
+      </svg>
+      <h2>{kind === "topup" ? "Баланс пополнен" : "Оплачено"}</h2>
+      <p class="sub">{kind === "topup" ? "Деньги уже на балансе — ими можно оплатить тариф." : "Подписка активна, можно подключаться."}</p>
+      <div class="card list">
+        {kind === "topup" ? <Item title="Баланс" val={money(me.user.balance, me.settings.currency)} />
+          : <><Item title="Тариф" val={sub.plan || "Подписка"} /><Item title="Действует до" val={sub.expire_date} /></>}
+      </div>
+      {kind !== "topup" && <button class="btn primary big mt" onClick={() => go("connect")}>Подключить</button>}
+      <button class="btn big mt" onClick={close}>Готово</button>
     </div>
   );
 }
 
 async function pay(res, reload, done) {
-  if (res.paid) { haptic("ok"); say("Оплачено"); await reload(); return done(); }
+  if (res.paid) { haptic("ok"); await reload(); return done(); }
   if (res.demo) {
     await api(`/api/app/pay/${res.payment_id}/demo`, { method: "POST" });
-    haptic("ok"); say("Тестовая оплата прошла"); await reload(); return done();
+    haptic("ok"); await reload(); return done();
   }
   if (res.invoice) {
     tg?.openInvoice ? tg.openInvoice(res.invoice, async (status) => {
-      if (status === "paid") { haptic("ok"); say("Оплачено"); setTimeout(async () => { await reload(); done(); }, 1200); }
+      if (status === "paid") { haptic("ok"); setTimeout(async () => { await reload(); done(); }, 1200); }
     }) : openLink(res.invoice);
     return;
   }
@@ -196,7 +229,7 @@ async function pay(res, reload, done) {
       await new Promise((r) => setTimeout(r, 5000));
       try {
         const st = await api(`/api/app/pay/${pid}`);
-        if (st.status === "paid") { haptic("ok"); say("Оплачено"); await reload(); return done(); }
+        if (st.status === "paid") { haptic("ok"); await reload(); return done(); }
         if (st.status === "failed") return;
       } catch { return; }
     }

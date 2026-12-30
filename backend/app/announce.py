@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import __version__, community, config, db
 
-REPO = "https://github.com/Pykucyka/proxima"
+REPO = "https://github.com/Pykucyka/faqvpn"
 
 
 def parse(text: str, version: str) -> tuple[str, dict[str, list[str]]]:

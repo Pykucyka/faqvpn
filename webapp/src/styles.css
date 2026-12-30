@@ -261,3 +261,49 @@ textarea.input { resize: vertical; min-height: 110px; line-height: 1.5; }
 .cmd { font-family: ui-monospace, monospace; font-size: 13px; color: var(--text); white-space: nowrap; }
 video::-internal-media-controls-overlay-cast-button { display: none; }
 .step .btn.ghost, .group .btn.ghost { background: var(--card-2); }
+
+/* способы оплаты с логотипами */
+.method { grid-template-columns: auto 1fr auto; }
+.method.off { opacity: .5; }
+.method-tx { display: grid; }
+.method-tx b { font-weight: 600; }
+.method-tx small { font-size: 13px; color: var(--text-2); font-weight: 500; }
+.pay-logo { width: 44px; height: 30px; border-radius: 7px; background: #fff; display: flex; align-items: center; justify-content: center; gap: 3px; color: #141414; flex: none; }
+.pay-logo img { width: 22px; height: 22px; object-fit: contain; }
+.pay-logo.duo img { width: 17px; height: 17px; }
+.pay-logo.crypto { background: #26a17b; color: #fff; font-weight: 800; font-size: 17px; }
+.pay-logo.ic-logo { background: var(--card-2); color: var(--text); }
+
+/* успешная оплата */
+.success { display: grid; justify-items: center; text-align: center; padding-top: 8px; }
+.success .card, .success .btn { width: 100%; text-align: left; }
+.success .btn { text-align: center; }
+.success h2 { margin: 14px 0 0; }
+.success .sub { margin-bottom: 16px; }
+.success-mark { width: 84px; height: 84px; }
+.success-mark circle, .success-mark path { fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.success-mark .ring { opacity: .2; }
+.success-mark .draw { stroke-dasharray: 240; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .success-mark circle.draw { animation: draw .7s var(--ease) both; transform: rotate(-90deg); transform-origin: center; }
+  .success-mark path.draw { animation: draw .45s .45s var(--ease) both; }
+  @keyframes draw { from { stroke-dashoffset: 240; } }
+}
+
+/* скелет загрузки */
+.skel { display: block; height: 14px; border-radius: 8px; background: var(--card-2); }
+.card .skel { background: var(--card-2); }
+.top .skel { background: var(--card); }
+@media (prefers-reduced-motion: no-preference) { .skel { animation: pulse 1.2s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .5; } } }
+
+/* чек-лист запуска */
+.setup { margin-top: 12px; display: grid; gap: 12px; }
+.setup .progress { margin-top: 0; }
+.setup-list { display: grid; }
+.setup-row { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 10px 0; }
+.setup-row + .setup-row { border-top: 1px solid var(--line); }
+.setup-row .tx b { display: block; font-weight: 600; }
+.setup-row .tx small { display: block; color: var(--text-2); font-size: 13px; }
+.setup-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; display: grid; place-items: center; margin-top: 1px; }
+.setup-row.done .setup-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.setup-row.done .tx b { color: var(--text-2); text-decoration: line-through; }

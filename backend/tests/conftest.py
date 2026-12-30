@@ -42,7 +42,7 @@ async def env(monkeypatch):
     monkeypatch.setattr(tg, "call_file", fake_file)
     SENT.clear()
     await db.close()
-    (Path(TMP) / "proxima.sqlite3").unlink(missing_ok=True)
+    (Path(TMP) / "faqvpn.sqlite3").unlink(missing_ok=True)
     await db.conn()
     await settings.seed()
     await db.kv_set("bot_me", {"username": "pxbot"})

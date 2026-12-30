@@ -17,7 +17,7 @@ export function Admin({ onTheme }) {
     <div class="admin">
       <div class="page">
         {ro && <div class="ro">Демо-админка: всё можно открыть и посмотреть, изменения не сохраняются.</div>}
-        {tab === "home" && <Dashboard d={dash} />}
+        {tab === "home" && <Dashboard d={dash} go={(t) => { setTab(t); scrollTo(0, 0); }} />}
         {tab === "users" && <Users ro={ro} />}
         {tab === "builder" && <Constructor readonly={ro} />}
         {tab === "sales" && <Sales ro={ro} />}
@@ -45,13 +45,38 @@ function UpdateBanner() {
   );
 }
 
-function Dashboard({ d }) {
+const SETUP = [["panel", "Подключи панель", "Remnawave, 3x-ui или Marzban — сюда будут выдаваться подписки", "more"],
+  ["kassa", "Включи кассу", "Stars, карта или СБП, крипта", "sales"],
+  ["brand", "Назови сервис", "Название, логотип и цвет кабинета", "more"],
+  ["screen", "Оформи главный экран", "Своя гифка, текст и кнопки бота", "builder"],
+  ["support", "Укажи поддержку", "Куда писать клиентам, если что-то не так", "more"]];
+
+function Setup({ s, go }) {
+  if (!s) return null;
+  const done = SETUP.filter(([k]) => s[k]).length;
+  if (done === SETUP.length) return null;
+  return (
+    <div class="card setup">
+      <div class="sub-top"><b>Запуск за 5 шагов</b><span class="tag">{done} из {SETUP.length}</span></div>
+      <div class="progress"><i style={{ width: `${(done / SETUP.length) * 100}%` }} /></div>
+      <div class="setup-list">{SETUP.map(([k, t, sub, tab]) => (
+        <button key={k} class={`setup-row${s[k] ? " done" : ""}`} onClick={() => !s[k] && go(tab)}>
+          <span class="setup-dot">{s[k] && <Icon name="check" size={14} cls="" />}</span>
+          <span class="tx"><b>{t}</b><small>{sub}</small></span>
+        </button>))}
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ d, go }) {
   const max = Math.max(...d.series.map((x) => x.revenue), 1);
   const kind = { join: "Новый клиент", pay: "Оплата", grant: "Подписка", admin: "Админ", error: "Ошибка", news: "Новость" };
   return (
     <>
       <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="bal" onClick={() => (location.search = "")}>Кабинет</button></div>
       <UpdateBanner />
+      {!d.readonly && <Setup s={d.setup} go={go} />}
       <div class="kpis mt">
         <div class="kpi wide"><span>Выручка за 30 дней</span><b>{money(d.month_revenue)}</b>
           <div class="chart" aria-label="Выручка по дням">{d.series.map((x) => <i key={x.d} class={x.revenue ? "" : "z"} style={{ height: `${Math.max(2, (x.revenue / max) * 100)}%` }} title={`${x.d}: ${x.revenue}`} />)}</div>
@@ -591,13 +616,13 @@ function System({ ro }) {
           ))}
           {s.updater ? (
             <button class="btn primary" style="width:100%" disabled={ro || busy} onClick={async () => {
-              if (!confirm(`Обновить Proxima до ${s.latest}? Перед обновлением сохранится бэкап базы.`)) return;
+              if (!confirm(`Обновить FAQ VPN до ${s.latest}? Перед обновлением сохранится бэкап базы.`)) return;
               setBusy(true);
               try { await api("/api/admin/system/update", { method: "POST" }); haptic("ok"); say("Обновление запущено"); await load(); }
               catch (e) { say(e.message); }
               setBusy(false);
             }}>Обновить до {s.latest}</button>
-          ) : <p class="hint">Обновление по кнопке работает после установки через установщик. Сейчас — на сервере: <b>proxima update</b></p>}
+          ) : <p class="hint">Обновление по кнопке работает после установки через установщик. Сейчас — на сервере: <b>faqvpn update</b></p>}
         </>
       )}
       <button class="btn ghost small mt" onClick={() => load(1)}>Проверить обновления</button>
@@ -614,7 +639,7 @@ function System({ ro }) {
         setBusy(true); try { setS(await api("/api/admin/system/backup", { method: "POST" })); say("Бэкап сохранён"); } catch (e) { say(e.message); } setBusy(false);
       }}>Сделать бэкап сейчас</button>
       <h3>Команды на сервере</h3>
-      <div class="group">{[["proxima update", "обновиться"], ["proxima status", "состояние"], ["proxima doctor", "диагностика"], ["proxima logs", "логи"], ["proxima backup", "бэкап базы"]].map(([c, t]) => (
+      <div class="group">{[["faqvpn update", "обновиться"], ["faqvpn status", "состояние"], ["faqvpn doctor", "диагностика"], ["faqvpn logs", "логи"], ["faqvpn backup", "бэкап базы"]].map(([c, t]) => (
         <div class="item" key={c}><span class="tx"><code class="cmd">{c}</code></span><span class="val">{t}</span></div>))}</div>
     </>
   );

@@ -15,7 +15,7 @@ ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split("
 # Публичный адрес Mini App (https). Пусто — бот работает через long polling, Mini App недоступен.
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE / "data"))
-DB_PATH = DATA_DIR / "proxima.sqlite3"
+DB_PATH = DATA_DIR / "faqvpn.sqlite3"
 MEDIA_DIR = DATA_DIR / "media"
 WEBAPP_DIST = Path(os.getenv("WEBAPP_DIST", BASE.parent / "webapp" / "dist"))
 # Демо-режим: любой может открыть админку только на просмотр, секреты скрыты, оплата тестовая.
@@ -24,4 +24,11 @@ SECRET = os.getenv("SECRET", "")  # для подписи вебхуков и к
 TZ = os.getenv("TZ_NAME", "Europe/Moscow")
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+# База установок до переименования (Proxima) — переносим под новое имя один раз
+_old = DATA_DIR / "proxima.sqlite3"
+if _old.exists() and not DB_PATH.exists():
+    for suffix in ("", "-wal", "-shm"):
+        src = DATA_DIR / f"proxima.sqlite3{suffix}"
+        if src.exists():
+            src.replace(DATA_DIR / f"faqvpn.sqlite3{suffix}")
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)

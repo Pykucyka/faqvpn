@@ -10,7 +10,7 @@ const STYLES = [["", "#2b3f55", "Обычная"], ["primary", "#3e7bd6", "Си�
 
 function sample() {
   const name = tg?.initDataUnsafe?.user?.first_name || "Юрич";
-  return { name, brand: "Proxima VPN", status_block: "<b>Твоя подписка</b>\n📱 Устройств: 3\n📊 Трафик: ▰▰▰▱▱▱▱▱▱▱ 4.2 ГБ / ∞\n⏳ До 26.01.2027 · осталось 27 дн.",
+  return { name, brand: "FAQ VPN", status_block: "<b>Твоя подписка</b>\n📱 Устройств: 3\n📊 Трафик: ▰▰▰▱▱▱▱▱▱▱ 4.2 ГБ / ∞\n⏳ До 26.01.2027 · осталось 27 дн.",
     days_left: 27, expire_date: "26.01.2027", traffic_bar: "▰▰▰▱▱▱▱▱▱▱", traffic_used: "4.2 ГБ", traffic_limit: "∞", devices: 3,
     plan: "3 месяца", balance: 150, currency: "₽", ref_link: "https://t.me/bot?start=ref_1", ref_count: 4, ref_percent: 20,
     ref_welcome_days: 3, trial_days: 3, support_url: "https://t.me/support", user_id: 1 };

@@ -100,8 +100,17 @@ export function Toast() {
   return toast.value ? <div class="toast" role="status">{toast.value}</div> : null;
 }
 
-export function Loading({ text = "Загружаю" }) {
-  return <div class="center"><div class="spin" /><span>{text}</span></div>;
+export function Loading() {
+  // скелет главного экрана: интерфейс «проступает», а не крутится спиннер
+  return (
+    <main class="page" aria-busy="true" aria-label="Загружаю">
+      <div class="top"><span class="skel" style="width:140px;height:32px" /><span class="skel" style="width:64px;height:34px;border-radius:99px" /></div>
+      <div class="card"><span class="skel" style="width:90px;height:16px" /><span class="skel" style="width:150px;height:56px;margin-top:16px" />
+        <span class="skel" style="width:200px;height:14px;margin-top:12px" /><span class="skel" style="height:52px;margin-top:18px;border-radius:14px" />
+        <span class="skel" style="height:52px;margin-top:8px;border-radius:14px" /></div>
+      <div class="card"><span class="skel" style="height:18px" /><span class="skel" style="height:18px;margin-top:22px" /><span class="skel" style="height:18px;margin-top:22px" /></div>
+    </main>
+  );
 }
 
 export function Meter({ used, limit, n = 24 }) {

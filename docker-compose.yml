@@ -1,5 +1,5 @@
 services:
-  proxima:
+  faqvpn:
     build: .
     restart: unless-stopped
     env_file: .env
@@ -21,7 +21,7 @@ services:
       - ./sites:/srv/sites
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [proxima]
+    depends_on: [faqvpn]
 
 volumes:
   caddy_data:

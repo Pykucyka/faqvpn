@@ -10,11 +10,11 @@ sed -i "s/^__version__ = .*/__version__ = \"$V\"/" backend/app/__init__.py
 (cd webapp && npx vite build >/dev/null)
 tar czf /tmp/webapp-dist.tar.gz -C webapp/dist .
 git add -A
-git -c user.name=Pykucyka -c user.email=179255607+Pykucyka@users.noreply.github.com commit -qm "Proxima $V" || true
+git -c user.name=Pykucyka -c user.email=179255607+Pykucyka@users.noreply.github.com commit -qm "FAQ VPN $V" || true
 git tag -f "v$V"
 git push -q origin HEAD
 git push -q -f origin "v$V"
 NOTES=$(awk -v v="$V" '$0 ~ "^## "v {f=1; next} /^## /{f=0} f' CHANGELOG.md)
 gh release delete "v$V" -y >/dev/null 2>&1 || true
-gh release create "v$V" /tmp/webapp-dist.tar.gz --title "Proxima $V" --notes "$NOTES" --latest >/dev/null
+gh release create "v$V" /tmp/webapp-dist.tar.gz --title "FAQ VPN $V" --notes "$NOTES" --latest >/dev/null
 echo "Выпущено: v$V"

@@ -124,12 +124,12 @@ async def post_news(text_html: str, media: str = "") -> str:
 def release_text(version: str, title: str, sections: dict[str, list[str]], repo: str = "") -> str:
     """Красивый пост о релизе: заголовок, разделы, ссылка на обновление."""
     icons = {"Новое": "✨", "Улучшено": "⚡️", "Исправлено": "🩹", "Важно": "⚠️"}
-    parts = [f"🚀 <b>Proxima {html.escape(version)}</b>", f"<i>{html.escape(title)}</i>" if title else ""]
+    parts = [f"🚀 <b>FAQ VPN {html.escape(version)}</b>", f"<i>{html.escape(title)}</i>" if title else ""]
     for name, items in sections.items():
         if items:
             parts.append(f"\n{icons.get(name, '•')} <b>{html.escape(name)}</b>")
             parts += [f"— {html.escape(i)}" for i in items]
-    parts.append("\n<b>Как обновиться</b>\nВ боте: /update → «Обновить». На сервере: <code>proxima update</code>")
+    parts.append("\n<b>Как обновиться</b>\nВ боте: /update → «Обновить». На сервере: <code>faqvpn update</code>")
     if repo:
         parts.append(f'\n<a href="{repo}/releases/tag/v{version}">Полный список изменений</a>')
     return "\n".join(p for p in parts if p != "")

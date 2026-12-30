@@ -1,13 +1,13 @@
 [Unit]
-Description=Proxima (VPN bot + Mini App)
+Description=FAQ VPN (VPN bot + Mini App)
 After=network-online.target
 
 [Service]
-User=proxima
-WorkingDirectory=/opt/proxima/backend
-EnvironmentFile=/opt/proxima/backend/.env
-Environment=WEBAPP_DIST=/opt/proxima/webapp/dist
-ExecStart=/opt/proxima/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8130 --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+User=faqvpn
+WorkingDirectory=/opt/faqvpn/backend
+EnvironmentFile=/opt/faqvpn/backend/.env
+Environment=WEBAPP_DIST=/opt/faqvpn/webapp/dist
+ExecStart=/opt/faqvpn/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8130 --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
 Restart=always
 RestartSec=3
 MemoryMax=220M
@@ -24,7 +24,7 @@ LockPersonality=true
 RestrictRealtime=true
 SystemCallArchitectures=native
 CapabilityBoundingSet=
-ReadWritePaths=/opt/proxima/backend/data
+ReadWritePaths=/opt/faqvpn/backend/data
 UMask=0077
 
 [Install]
