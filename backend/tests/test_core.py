@@ -414,3 +414,47 @@ async def test_hourly_reminder_once(monkeypatch):
     await scheduler.reminders()
     await scheduler.reminders()
     assert len([1 for m, p in SENT if m == "sendMessage" and p["chat_id"] == 601]) == 1
+
+
+async def test_campaign_source_tracking_and_conversion(client):
+    h = {"X-Init-Data": init_data(1)}
+    r = await client.post("/api/admin/sources", headers=h, json={"source": "tg_ads", "title": "Реклама"})
+    assert r.status_code == 200 and any(c["code"] == "tg_ads" for c in r.json()["campaigns"])
+    # клиент пришёл по метке
+    await core.upsert_user({"id": 800, "first_name": "A"}, "c_tg_ads")
+    assert await db.val("SELECT source FROM users WHERE id=800") == "tg_ads"
+    assert await db.val("SELECT clicks FROM campaigns WHERE code='tg_ads'") == 1
+    pid = await core.create_payment(800, 199, "stars", "plan", 1)
+    await core.apply_paid(pid, "x")
+    data = (await client.get("/api/admin/sources", headers=h)).json()
+    row = [x for x in data["items"] if x["source"] == "tg_ads"][0]
+    assert row["users"] == 1 and row["payers"] == 1 and row["revenue"] == 199
+
+
+async def test_outgoing_webhook_fires(monkeypatch):
+    import app.core as core_mod
+    calls = []
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, json): calls.append((url, json))
+    import httpx
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    from app import settings as _st
+    await _st.update({"webhook_url": "https://hook.example.com/x"})
+    await core.fire("payment", {"user_id": 9, "amount": 100})
+    import asyncio
+    await asyncio.sleep(0.05)
+    assert calls and calls[0][1]["event"] == "payment" and calls[0][1]["amount"] == 100
+
+
+async def test_control_requires_owner_token(lic_keys, monkeypatch, client):
+    import app.config as cfg
+    monkeypatch.setattr(lic_keys, "SERVER", True)
+    monkeypatch.setattr(cfg, "CONTROL_OWNER_ID", 6438083786)
+    # обычный пользователь (id 1) не владелец пульта
+    r = await client.get("/api/control/overview", headers={"X-Init-Data": init_data(1)})
+    assert r.status_code == 403
+    r = await client.get("/api/control/overview", headers={"X-Init-Data": init_data(6438083786)})
+    assert r.status_code == 200 and "licenses_active" in r.json()

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, bot, config, db, scheduler, settings, tg
-from .routes import admin_api, app_api, hooks
+from .routes import admin_api, app_api, control, hooks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -45,6 +45,13 @@ async def lifespan(app: FastAPI):
     tasks.append(asyncio.create_task(scheduler.loop()))
     from . import license
     tasks.append(asyncio.create_task(license.loop()))
+    if config.CONTROL_BOT_TOKEN and license.SERVER:
+        from . import control_bot
+        try:
+            await control_bot.setup()
+            tasks.append(asyncio.create_task(control_bot.poll()))
+        except Exception:
+            log.exception("control bot setup failed")
     if config.BOT_TOKEN:
         from . import announce, updates
         tasks.append(asyncio.create_task(updates.report_after_restart()))
@@ -59,6 +66,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(app_api.router)
 app.include_router(app_api.public)
+app.include_router(control.router)
 app.include_router(admin_api.router)
 app.include_router(hooks.router)
 app.mount("/media", StaticFiles(directory=config.MEDIA_DIR), name="media")

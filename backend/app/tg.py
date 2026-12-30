@@ -33,9 +33,9 @@ def _url(method: str) -> str:
     return f"https://api.telegram.org/bot{config.BOT_TOKEN}/{method}"
 
 
-async def call(method: str, **params):
+async def call(method: str, token: str | None = None, **params):
     params = {k: v for k, v in params.items() if v is not None}
-    r = await client().post(_url(method), json=params)
+    r = await client().post(f"https://api.telegram.org/bot{token or config.BOT_TOKEN}/{method}", json=params)
     data = r.json()
     if not data.get("ok"):
         raise TgError(method, data.get("error_code", 0), data.get("description", ""),
@@ -69,8 +69,9 @@ async def safe(method: str, **params):
         return None
 
 
-def check_init_data(init_data: str, max_age: int = 86400) -> dict | None:
-    if not config.BOT_TOKEN:
+def check_init_data(init_data: str, max_age: int = 86400, token: str | None = None) -> dict | None:
+    token = token or config.BOT_TOKEN
+    if not token:
         return None
     try:
         pairs = dict(parse_qsl(init_data, strict_parsing=True))
@@ -80,7 +81,7 @@ def check_init_data(init_data: str, max_age: int = 86400) -> dict | None:
     if not got:
         return None
     check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
-    secret = hmac.new(b"WebAppData", config.BOT_TOKEN.encode(), hashlib.sha256).digest()
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
     want = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(want, got):
         return None

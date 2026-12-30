@@ -12,7 +12,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 TOKEN, UID, PORT = "123:LOCAL", 777, 8131
 data = tempfile.mkdtemp()
 env = {**os.environ, "BOT_TOKEN": TOKEN, "ADMIN_IDS": str(UID), "DATA_DIR": data, "PUBLIC_URL": f"http://127.0.0.1:{PORT}",
-       "WEBAPP_DIST": str(ROOT / "webapp/dist"), "DEMO_MODE": "1", "LICENSE_SERVER": "1"}
+       "WEBAPP_DIST": str(ROOT / "webapp/dist"), "DEMO_MODE": "1", "LICENSE_SERVER": "1", "CONTROL_BOT_TOKEN": TOKEN, "CONTROL_OWNER_ID": str(UID)}
 srv = subprocess.Popen([str(ROOT / "backend/.venv/bin/uvicorn"), "app.main:app", "--port", str(PORT), "--log-level", "warning"],
                        cwd=ROOT / "backend", env=env)
 
@@ -52,6 +52,15 @@ def seed():
             db.execute("INSERT INTO payments(user_id,amount,method,kind,plan_id,status,created_at,paid_at) VALUES(?,?,?,?,1,'paid',?,?)",
                        (uid, amt, random.choice(["stars", "yookassa", "cryptobot"]), "plan", t, t + 600))
     db.execute("INSERT INTO log(at,kind,user_id,text) VALUES(?,?,?,?)", (now - 300, "pay", 1004, "499₽ yookassa plan"))
+    for i, (plan, exp, bot, dom, ver, cl, lc) in enumerate([
+        ("lifetime", 0, "clientvpn_bot", "vpn.example.com", "0.7.0", 214, now-600),
+        ("year", now+300*86400, "swiftvpn_bot", "s.example.net", "0.7.0", 88, now-3600),
+        ("month", now+12*86400, "nordbot", "n.example.io", "0.6.1", 12, now-9*86400),
+        ("year", now-3*86400, "oldbot", "old.example.com", "0.5.0", 0, now-20*86400)]):
+        db.execute("INSERT INTO licenses(key,plan,owner_id,bot_id,bot_username,domain,version,clients,expires_at,status,created_at,last_check,payment_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (f"FAQ-{i:05d}-AAAAA-BBBBB-CCCCC", plan, 2000+i, 7000+i, bot, dom, ver, cl, exp, "active", now-i*86400*10, lc, None))
+        db.execute("INSERT INTO payments(user_id,amount,method,kind,status,created_at,paid_at) VALUES(?,?,?,?,?,?,?)",
+                   (2000+i, {"lifetime":19900,"year":7900,"month":990}[plan], "stars", "lic_"+plan, "paid", now-i*86400*10, now-i*86400*10))
     db.execute("INSERT INTO offers(user_id,percent,source,created_at,expires_at,used) VALUES(?,?,?,?,?,0)", (UID, 35, "wb2", now, now + 172800))
     db.execute("INSERT INTO log(at,kind,user_id,text) VALUES(?,?,?,?)", (now - 120, "join", 1179, "новый клиент по рефке 1004"))
     db.commit()
@@ -96,6 +105,12 @@ def shoot():
                     pg.screenshot(path=str(OUT / f"{theme}-{o}.png"))
             pg.goto(base + "/?open=admin"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
             pg.screenshot(path=str(OUT / f"{theme}-admin.png"))
+            if theme == "lime":
+                for o in ("control",):
+                    pg.goto(base + f"/?open={o}"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(1000)
+                    pg.screenshot(path=str(OUT / f"{theme}-{o}.png"))
+                    pg.locator(".tabbar").get_by_text("Лицензии").click(); pg.wait_for_timeout(900)
+                    pg.screenshot(path=str(OUT / f"{theme}-control-lic.png"))
             if theme in ("lime", "lime-light"):
                 pg.get_by_role("button", name="Конструктор").click(); pg.wait_for_timeout(500)
                 pg.get_by_text("Главное меню").first.click(); pg.wait_for_timeout(700)

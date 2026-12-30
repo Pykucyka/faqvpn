@@ -218,6 +218,11 @@ async def admin_command(u: dict, cmd: str, arg: str, m: dict) -> None:
             if not updates.available():
                 text += "\n\nНа сервере: <code>faqvpn update</code>"
             await tg.safe("sendMessage", chat_id=uid, text=text[:4000], parse_mode="HTML", reply_markup=kb)
+    elif cmd == "/control":
+        from . import license
+        if license.SERVER and uid == config.CONTROL_OWNER_ID and config.PUBLIC_URL:
+            await tg.safe("sendMessage", chat_id=uid, parse_mode="HTML", text="<b>Пульт FAQ VPN</b>",
+                          reply_markup={"inline_keyboard": [[{"text": "🛠 Открыть пульт", "web_app": {"url": config.PUBLIC_URL + "/?open=control"}}]]})
     elif cmd == "/community":
         await say(await community.setup_topics())
     elif cmd == "/news":

@@ -32,6 +32,22 @@ def is_admin(uid: int) -> bool:
 
 
 # ---------- клиенты ----------
+async def fire(event: str, data: dict) -> None:
+    """Исходящий вебхук для интеграций владельца (CRM, Google Sheets, n8n, Make). Не роняет основной поток."""
+    import asyncio
+    url = (await settings.get()).get("webhook_url")
+    if not url:
+        return
+    async def _send():
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=10) as c:
+                await c.post(url, json={"event": event, "at": db.now(), **data})
+        except httpx.HTTPError:
+            pass
+    asyncio.create_task(_send())
+
+
 async def upsert_user(u: dict, start: str = "") -> tuple[dict, bool]:
     row = await db.one("SELECT * FROM users WHERE id=?", u["id"])
     t = db.now()
@@ -43,12 +59,18 @@ async def upsert_user(u: dict, start: str = "") -> tuple[dict, bool]:
     if start.startswith("ref_") and start[4:].isdigit() and int(start[4:]) != u["id"]:
         if await db.one("SELECT 1 FROM users WHERE id=?", int(start[4:])):
             ref_by = int(start[4:])
-    elif start.startswith("src_"):
+    elif start.startswith("c_"):
+        camp = await db.one("SELECT * FROM campaigns WHERE code=?", start[2:40])
+        if camp:
+            source = camp["source"] or camp["code"]
+            await db.run("UPDATE campaigns SET clicks=clicks+1 WHERE code=?", camp["code"])
+    elif start.startswith(("src_", "utm_")):
         source = start[4:40]
     await db.run("INSERT INTO users(id,username,first_name,lang,ref_by,source,created_at,last_seen) "
                  "VALUES(?,?,?,?,?,?,?,?)", u["id"], u.get("username"), u.get("first_name"),
                  u.get("language_code"), ref_by, source, t, t)
     await db.log("join", f"новый клиент{' по рефке ' + str(ref_by) if ref_by else ''}", u["id"])
+    await fire("user_joined", {"user_id": u["id"], "username": u.get("username"), "source": source, "ref_by": ref_by})
     if ref_by:
         s, tx = await settings.get(), await settings.texts()
         if s["ref_enabled"]:
@@ -297,6 +319,7 @@ async def apply_paid(payment_id: int, ext_id: str = "") -> bool:
         await tg.safe("sendMessage", chat_id=uid, parse_mode="HTML",
                       text=tx["topup_ok"].format(amount=pay["amount"], currency=s["currency"]))
     await db.log("pay", f"{pay['amount']}{s['currency']} {pay['method']} {pay['kind']}", uid)
+    await fire("payment", {"user_id": uid, "amount": pay["amount"], "method": pay["method"], "kind": pay["kind"]})
     await referral_reward(uid, pay["amount"], pay["method"])
     return True
 

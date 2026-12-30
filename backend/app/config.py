@@ -21,6 +21,8 @@ WEBAPP_DIST = Path(os.getenv("WEBAPP_DIST", BASE.parent / "webapp" / "dist"))
 # Демо-режим: любой может открыть админку только на просмотр, секреты скрыты, оплата тестовая.
 DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"
 SECRET = os.getenv("SECRET", "")  # для подписи вебхуков и ключа шифрования
+CONTROL_BOT_TOKEN = os.getenv("CONTROL_BOT_TOKEN", "")   # отдельный бот-пульт владельца проекта
+CONTROL_OWNER_ID = int(os.getenv("CONTROL_OWNER_ID", "6438083786"))
 TZ = os.getenv("TZ_NAME", "Europe/Moscow")
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)

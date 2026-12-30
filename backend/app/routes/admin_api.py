@@ -726,3 +726,68 @@ async def licenses_action(key: str, body: LicenseActionIn, a: dict = Depends(adm
         raise HTTPException(400, "Неизвестное действие")
     await db.log("license", f"{a['id']}: {body.action} {key}", lic["owner_id"])
     return await licenses_list("", a)
+
+
+# ---------- источники, ссылки с метками (UTM) ----------
+@router.get("/sources")
+async def sources(a: dict = Depends(admin)):
+    bot = (await db.kv_get("bot_me", {})).get("username", "")
+    rows = await db.all("SELECT COALESCE(u.source,'прямые') src, COUNT(*) users, "
+        "SUM(CASE WHEN EXISTS(SELECT 1 FROM payments p WHERE p.user_id=u.id AND p.status='paid' AND p.method!='balance') THEN 1 ELSE 0 END) payers "
+        "FROM users u GROUP BY src ORDER BY users DESC LIMIT 100")
+    revenue = {r["src"]: r["s"] for r in await db.all("SELECT COALESCE(u.source,'прямые') src, COALESCE(SUM(p.amount),0) s "
+        "FROM users u JOIN payments p ON p.user_id=u.id WHERE p.status='paid' AND p.method!='balance' GROUP BY src")}
+    items = [{"source": r["src"], "users": r["users"], "payers": r["payers"], "revenue": revenue.get(r["src"], 0),
+              "cr": round(r["payers"] / r["users"] * 100, 1) if r["users"] else 0} for r in rows]
+    camps = await db.all("SELECT * FROM campaigns ORDER BY created_at DESC LIMIT 100")
+    return {"items": items, "campaigns": camps, "bot": bot}
+
+
+class CampaignIn(BaseModel):
+    title: str = ""
+    source: str
+    medium: str = ""
+    campaign: str = ""
+
+
+@router.post("/sources")
+async def campaign_add(body: CampaignIn, a: dict = Depends(admin)):
+    src = re.sub(r"[^a-zA-Z0-9_-]", "", body.source)[:30]
+    if not src:
+        raise HTTPException(400, "Метка источника: латиница, цифры, - и _")
+    code = src if not await db.one("SELECT 1 FROM campaigns WHERE code=?", src) else f"{src}-{secrets.token_hex(2)}"
+    await db.run("INSERT INTO campaigns(code,title,source,medium,campaign,created_at) VALUES(?,?,?,?,?,?)",
+                 code, body.title[:60], src, body.medium[:30], body.campaign[:60], db.now())
+    return await sources(a)
+
+
+@router.delete("/sources/{code}")
+async def campaign_del(code: str, a: dict = Depends(admin)):
+    await db.run("DELETE FROM campaigns WHERE code=?", code)
+    return await sources(a)
+
+
+@router.get("/integrations")
+async def integrations_get(a: dict = Depends(admin)):
+    s = await settings.get()
+    return {"webhook_url": "" if a["readonly"] else s.get("webhook_url", ""),
+            "events": ["user_joined", "payment"], "has": bool(s.get("webhook_url"))}
+
+
+class WebhookIn(BaseModel):
+    webhook_url: str = ""
+
+
+@router.put("/integrations")
+async def integrations_put(body: WebhookIn, a: dict = Depends(admin)):
+    url = body.webhook_url.strip()
+    if url and not url.startswith("https://"):
+        raise HTTPException(400, "Адрес должен начинаться с https://")
+    await settings.update({"webhook_url": url})
+    return {"ok": True}
+
+
+@router.post("/integrations/test")
+async def integrations_test(a: dict = Depends(admin)):
+    await core.fire("test", {"message": "FAQ VPN webhook works"})
+    return {"ok": True}

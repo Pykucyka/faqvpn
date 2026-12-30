@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, tg } from "./api.js";
 import { Admin } from "./admin.jsx";
 import { Client } from "./client.jsx";
+import { Control } from "./control.jsx";
 import { Loading, Toast } from "./ui.jsx";
 import "./styles.css";
 
@@ -26,6 +27,7 @@ function applyTheme(theme) {
 tg?.onEvent?.("themeChanged", () => applyTheme());
 
 function App() {
+  if (open === "control") { applyTheme({ name: "lime" }); return <Control />; }
   const [me, setMe] = useState(null);
   const [err, setErr] = useState("");
   const load = async () => {
@@ -37,7 +39,7 @@ function App() {
   if (!me) return <Loading />;
   return (
     <>
-      {open === "admin" ? <Admin onTheme={applyTheme} /> : <Client me={me} reload={load} open={open} />}
+      {open === "control" ? <Control /> : open === "admin" ? <Admin onTheme={applyTheme} /> : <Client me={me} reload={load} open={open} />}
       <Toast />
     </>
   );

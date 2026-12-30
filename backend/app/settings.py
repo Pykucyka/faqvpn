@@ -39,6 +39,7 @@ DEFAULTS: dict = {
         "privacy": "<h2>Политика конфиденциальности</h2><p>Заполните текст в админке → Настройки → Документы.</p>",
     },
     "status_page": [],
+    "webhook_url": "",   # исходящий вебхук событий для интеграций (CRM, Sheets, n8n…)
     "home_banner": {"enabled": False, "title": "", "text": "", "button": "Выбрать", "action": "plans"},          # [{name, flag, state: ok|slow|down}] — показывается в Mini App
     "community": {"chat_id": 0, "topics": {}, "announce_releases": False},
     "site": {"domain": "", "server": "", "status": "", "log": ""},

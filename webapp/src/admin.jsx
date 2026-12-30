@@ -304,7 +304,7 @@ function Payments() {
 }
 
 /* ---------- ещё ---------- */
-const MORE = [["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"], ["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
+const MORE = [["sources", "Источники и ссылки", "hash", "UTM-метки, откуда клиенты, конверсия"], ["integrations", "Интеграции", "bolt", "Вебхук событий для CRM и автоматизаций"], ["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"], ["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
   ["bc", "Рассылки", "megaphone", "Сообщения по сегментам"], ["texts", "Тексты бота", "type", "Уведомления и ответы"],
   ["settings", "Настройки", "cog", "Пробник, партнёрка, поддержка, документы"], ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
   ["community", "Сообщество", "hash", "Топики, правила, новости"]];
@@ -320,6 +320,8 @@ function More({ ro, onTheme }) {
         {server && <Item icon="cart" title="Продажа лицензий" sub="Ключи, выручка, выдача и отзыв" onClick={() => setOpen("sales")} />}</div>
       <Sheet open={!!open} onClose={() => setOpen("")}>
         {open === "system" && <System ro={ro} />}
+        {open === "sources" && <Sources ro={ro} />}
+        {open === "integrations" && <Integrations ro={ro} />}
         {open === "license" && <LicenseAdmin ro={ro} />}
         {open === "sales" && <LicenseSales ro={ro} />}
         {open === "look" && <Look ro={ro} onTheme={onTheme} />}
@@ -778,6 +780,54 @@ function LicenseSales({ ro }) {
               : <button class="btn small" disabled={ro} onClick={() => act(l.key, "restore")}>Вернуть</button>}
           </div>
         </div>)) : <div class="empty">Ключей пока нет</div>}</div>
+    </>
+  );
+}
+
+function Sources({ ro }) {
+  const [d, setD] = useState(null);
+  const [n, setN] = useState({ title: "", source: "", medium: "", campaign: "" });
+  const load = () => api("/api/admin/sources").then(setD).catch((e) => say(e.message));
+  useEffect(() => { load(); }, []);
+  if (!d) return <div class="empty"><div class="spin" style="margin:auto" /></div>;
+  const link = (c) => `https://t.me/${d.bot}?start=c_${c.code}`;
+  return (
+    <>
+      <h2>Источники и ссылки</h2>
+      <p class="sub">Создай ссылку с меткой для рекламы — и увидишь, сколько с неё пришло и купило.</p>
+      <div class="group" style="padding:14px">
+        <div class="row2"><label class="field" style="margin:0"><span>Метка (латиницей)</span><input class="input" placeholder="telegram_ads" value={n.source} onInput={(e) => setN({ ...n, source: e.currentTarget.value })} /></label>
+          <label class="field" style="margin:0"><span>Название</span><input class="input" placeholder="Реклама в канале" value={n.title} onInput={(e) => setN({ ...n, title: e.currentTarget.value })} /></label></div>
+        <button class="btn primary small mt" disabled={ro || !n.source} onClick={async () => { try { setD(await api("/api/admin/sources", { method: "POST", body: n })); say("Ссылка создана"); setN({ title: "", source: "", medium: "", campaign: "" }); } catch (e) { say(e.message); } }}>Создать ссылку</button>
+      </div>
+      {d.campaigns.length > 0 && <><h3>Ссылки</h3><div class="group">{d.campaigns.map((c) => (
+        <div class="item" key={c.code} style="display:block">
+          <div class="sub-top"><b>{c.title || c.source}</b><span class="val">{c.clicks} переходов</span></div>
+          <button class="code" style="width:100%;text-align:left;margin-top:8px" onClick={() => copy(link(c), "Ссылка скопирована")}>{link(c)}</button>
+          <button class="btn link danger" disabled={ro} onClick={async () => setD(await api(`/api/admin/sources/${c.code}`, { method: "DELETE" }))}>Удалить</button>
+        </div>))}</div></>}
+      <h3>Откуда приходят</h3>
+      <div class="group">{d.items.map((x) => (
+        <div class="item" key={x.source}><span class="tx"><b>{x.source}</b><small>{x.users} чел. · купили {x.payers} · CR {x.cr}%</small></span><span class="val">{money(x.revenue)}</span></div>
+      ))}</div>
+    </>
+  );
+}
+
+function Integrations({ ro }) {
+  const [url, setUrl] = useState("");
+  const [has, setHas] = useState(false);
+  useEffect(() => { api("/api/admin/integrations").then((d) => { setUrl(d.webhook_url); setHas(d.has); }).catch((e) => say(e.message)); }, []);
+  return (
+    <>
+      <h2>Интеграции</h2>
+      <p class="sub">FAQ VPN отправит событие на твой адрес при каждой регистрации и оплате. Подключай CRM, Google Sheets, n8n, Make — что угодно.</p>
+      <label class="field"><span>Адрес вебхука (https://)</span><input class="input" placeholder="https://hook.example.com/faqvpn" value={url} onInput={(e) => setUrl(e.currentTarget.value)} /></label>
+      <p class="hint">Формат: POST JSON {"{ event, at, user_id, amount, … }"}. События: регистрация клиента, оплата.</p>
+      <div class="row2 mt">
+        <button class="btn primary" disabled={ro} onClick={async () => { try { await api("/api/admin/integrations", { method: "PUT", body: { webhook_url: url } }); setHas(!!url); say("Сохранено"); } catch (e) { say(e.message); } }}>Сохранить</button>
+        <button class="btn" disabled={ro || !has} onClick={async () => { try { await api("/api/admin/integrations/test", { method: "POST" }); say("Тестовое событие отправлено"); } catch (e) { say(e.message); } }}>Проверить</button>
+      </div>
     </>
   );
 }

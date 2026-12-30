@@ -454,3 +454,5 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 /* плавное появление иконок-галочек в чек-листе */
 .setup-row.done .setup-dot { animation: pop .3s var(--ease) both; }
 @keyframes pop { from { transform: scale(.6); opacity: .4; } }
+.control .h1 { margin-top: 8px; }
+.ctl-h { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 16px 0 8px; }

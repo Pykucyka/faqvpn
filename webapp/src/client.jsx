@@ -139,12 +139,6 @@ function Home({ me, reload, go, setSheet }) {
         </button>
       )}
 
-      {me.store && (
-        <button class="card store-card rise" onClick={() => go("license")}>
-          <span class="tx"><small>Для владельцев VPN</small><b>Свой бот как этот</b><span>Бесплатно до {me.store.free_limit} клиентов · Pro от {money(me.store.plans[0].price)}/мес</span></span>
-          <Icon name="chev" size={18} cls="chev" />
-        </button>
-      )}
 
       <div class="card list rise">
         {active && <Item icon="wrench" title="Не работает VPN" sub="Проверим по шагам" onClick={() => go("doctor")} />}
@@ -207,7 +201,6 @@ function Profile({ me, go }) {
         {sec.status && s.status_page?.length > 0 && <Item icon="server" title="Статус серверов" onClick={() => go("status")} />}
         {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
         {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
-        {me.store && <Item icon="star" title="Лицензия FAQ VPN" sub={me.store.mine.length ? "Мои ключи и установка" : "Свой бот как этот"} onClick={() => go("license")} />}
         {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
       </div>
       <p class="fine center-text">ID {me.user.id}</p>
