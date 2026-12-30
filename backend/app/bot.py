@@ -40,9 +40,11 @@ def _uid(update: dict) -> int:
 
 
 async def handle(update: dict) -> None:
-    # Защита от флуда: не больше 25 действий за 10 секунд на пользователя
+    # Защита от флуда: не больше 25 действий за 10 секунд на пользователя.
+    # Платёжные апдейты не ограничиваем — иначе можно потерять подтверждение оплаты.
     uid = _uid(update)
-    if uid and await cache.hit(f"flood:{uid}", 10, 25):
+    is_pay = "pre_checkout_query" in update or "successful_payment" in update.get("message", {})
+    if uid and not is_pay and await cache.hit(f"flood:{uid}", 10, 25):
         if "callback_query" in update:
             await tg.safe("answerCallbackQuery", callback_query_id=update["callback_query"]["id"],
                           text="Слишком часто, подожди секунду", show_alert=False)
