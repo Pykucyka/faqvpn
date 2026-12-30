@@ -4,15 +4,15 @@
 @import "@fontsource-variable/jetbrains-mono";
 
 :root {
-  /* Тёплый графит/эспрессо */
-  --bg: #141311; --bg-2: #100f0d;
-  --card: #1e1c18; --card-2: #272420; --line: rgba(242,236,225,.07); --line-2: rgba(242,236,225,.14);
-  --text: #f5f1e8; --text-2: #a39c8d;
-  /* Матовый плюшевый мох вместо неона */
-  --accent: #b8d46a; --accent-2: #9cbb52; --accent-deep: #71863a; --on-accent: #1a1d10;
-  --cream: #f2ece1; --terra: #e58d6b; --sage: #a8c08a;
+  /* Чистая тёмная база — холодный графит */
+  --bg: #0e1013; --bg-2: #0a0b0e;
+  --card: #181b20; --card-2: #232830; --line: rgba(237,241,244,.07); --line-2: rgba(237,241,244,.14);
+  --text: #edf1f4; --text-2: #9aa3af;
+  /* Один уверенный акцент — свежая зелень, не кислота */
+  --accent: #7fe081; --accent-2: #5fc96a; --accent-deep: #3e8c49; --on-accent: #06230f;
+  --cream: #f4f7f9; --terra: #ff9270; --sage: #8fd59a;
   --mark: var(--accent);
-  --ok: #a8c08a; --warn: #e5b86b; --bad: #e07a5f;
+  --ok: #7fe081; --warn: #f0c355; --bad: #f1715a;
   --r: 22px; --r-sm: 14px;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
   --font: "Manrope Variable", system-ui, sans-serif;
@@ -24,9 +24,9 @@
   color-scheme: dark;
 }
 :root.light {
-  --bg: #f1ece3; --bg-2: #e9e3d8; --card: #fbf8f2; --card-2: #f0ebe1; --line: rgba(20,19,17,.07); --line-2: rgba(20,19,17,.13);
-  --text: #231f1a; --text-2: #6b6456; --cream: #231f1a; --mark: #5a6b30;
-  --accent: #9cbb52; --accent-2: #8aa943; --on-accent: #1a1d10; --ok: #5a6b30; --warn: #a8701f; --bad: #c0492f;
+  --bg: #f4f6f8; --bg-2: #eceff2; --card: #ffffff; --card-2: #f1f4f7; --line: rgba(14,16,19,.07); --line-2: rgba(14,16,19,.13);
+  --text: #121519; --text-2: #5f6773; --cream: #121519; --mark: #2f8f43;
+  --accent: #39b259; --accent-2: #2f9e4d; --on-accent: #ffffff; --ok: #2f8f43; --warn: #9a6b15; --bad: #c0432f;
   --plush: 0 1px 2px rgba(60,50,30,.08), 0 16px 34px -24px rgba(60,50,30,.3), inset 0 1px 0 rgba(255,255,255,.6);
   color-scheme: light;
 }
@@ -40,8 +40,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); }
 body { font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; min-height: 100vh;
-  background-image: radial-gradient(120% 80% at 50% -10%, #1b1915 0, var(--bg) 60%); }
-:root.light body { background-image: radial-gradient(120% 80% at 50% -10%, #fbf8f2 0, var(--bg) 60%); }
+  background-image: radial-gradient(120% 80% at 50% -12%, #15181d 0, var(--bg) 55%); }
+:root.light body { background-image: radial-gradient(120% 80% at 50% -12%, #ffffff 0, var(--bg) 55%); }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
@@ -728,3 +728,46 @@ button.item:active { transform: scale(.99); }
   .seg button { padding: 0 14px; }
   .banner-v { font-size: 26px; }
 }
+
+/* ===================== ЧИСТО, БЕЗ ВОРСА (0.18): убираем плюш, оставляем ровные кнопки ===================== */
+/* Ворс выключен полностью — никакой бахромы */
+.furry::before, .ticket-stub.furry::before, .pill.furry::before { display: none !important; }
+.furry { isolation: auto; }
+
+/* Карточки — ровная матовая поверхность без зерна, мягкая тень, аккуратная рамка */
+.card, .rev-hero, .version-card, .group, .banner, .tile, .kpi, .mcard, .live, .plan, .method, .stats3 .card, .wallet, .ticket {
+  background-image: none; background-color: var(--card);
+  box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 12px 28px -20px rgba(0,0,0,.55);
+  border: 1px solid var(--line);
+}
+:root.light .card, :root.light .group, :root.light .banner, :root.light .tile, :root.light .kpi, :root.light .mcard,
+:root.light .live, :root.light .plan, :root.light .method, :root.light .wallet, :root.light .ticket, :root.light .rev-hero, :root.light .version-card {
+  box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 28px -22px rgba(16,24,40,.18);
+}
+
+/* Кнопки — ровные, сплошные, лёгкое прожатие (как нравятся пользователю) */
+.btn { box-shadow: none; font-weight: 700; }
+.btn:active { transform: scale(.97); box-shadow: none; }
+.btn.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn.primary:active { transform: scale(.97); box-shadow: none; background: var(--accent-2); }
+.btn.ghost { background: var(--card-2); box-shadow: none; }
+
+/* Бейдж «Активна» — ровная таблетка, без ворса */
+.pill.ok { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.pill.ok.furry { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+:root.light .pill.ok, :root.light .pill.ok.furry { color: var(--mark); }
+
+/* Купон скидки — ровный, акцентный корешок полоской, без оранжевого «обрубка» */
+.ticket { border-color: color-mix(in srgb, var(--terra) 26%, var(--line)); }
+.ticket-stub { width: 4px; border-radius: 4px; background: var(--terra); }
+.ticket::after { display: none; }
+
+/* Прогресс/полоса срока — ровные */
+.period i, .meter i.on, .progress i { background: var(--accent); }
+
+/* Друзья: баннер «20%» — тонированная карточка, акцентная цифра, читаемый текст (без заливки) */
+.friends-hero { background: color-mix(in srgb, var(--accent) 12%, var(--card)) !important; color: var(--text) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); }
+.friends-hero b { color: var(--accent); }
+:root.light .friends-hero b { color: var(--mark); }
+.friends-hero p { color: var(--text-2); }
