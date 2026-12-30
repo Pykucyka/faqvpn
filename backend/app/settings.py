@@ -29,7 +29,7 @@ DEFAULTS: dict = {
         "privacy": "<h2>Политика конфиденциальности</h2><p>Заполните текст в админке → Настройки → Документы.</p>",
     },
     "status_page": [],          # [{name, flag, state: ok|slow|down}] — показывается в Mini App
-    "community": {"chat_id": 0, "topics": {}},
+    "community": {"chat_id": 0, "topics": {}, "announce_releases": False},
     "site": {"domain": "", "server": "", "status": "", "log": ""},
 }
 

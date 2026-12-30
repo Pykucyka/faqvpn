@@ -561,6 +561,8 @@ function Community({ ro }) {
       <div class="group">{d.topics_all.map((t) => (
         <div class="item" key={t.key}><span style="font-size:20px">{t.emoji}</span><span class="tx"><b>{t.name}</b></span><span class={`tag ${d.topics?.[t.key] ? "ok" : ""}`}>{d.topics?.[t.key] ? "есть" : "нет"}</span></div>))}</div>
       <button class="btn ghost small" disabled={ro || !d.chat_id} onClick={async () => { const r = await api("/api/admin/community/setup", { method: "POST" }); say(r.text); setD(await api("/api/admin/community")); }}>Создать топики и правила</button>
+      <div class="item" style="padding:14px 0"><span class="tx"><b>Публиковать обновления FAQ VPN</b><small>После каждого обновления — пост «что нового» в «Новостях»</small></span>
+        <Toggle on={!!d.announce_releases} onChange={async (v) => { try { setD(await api("/api/admin/community", { method: "PUT", body: { announce_releases: v } })); } catch (e) { say(e.message); } }} label="Публиковать обновления" /></div>
       <h3>Новость</h3>
       <textarea class="input" rows={4} placeholder="Текст новости (HTML)" value={text} onInput={(e) => setText(e.currentTarget.value)} />
       <button class="btn primary mt" style="width:100%" disabled={ro || !text.trim()} onClick={async () => { const r = await api("/api/admin/community/news", { method: "POST", body: { text } }); say(r.text); setText(""); }}>Опубликовать в «Новостях»</button>

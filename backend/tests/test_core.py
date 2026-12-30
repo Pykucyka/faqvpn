@@ -281,3 +281,16 @@ def test_cli_is_complete():
     for cmd in ("install)", "update)", "_finish)", "_migrate)", "status)", "doctor)", "backup)", "restore)", "uninstall)"):
         assert cmd in text, cmd
     assert len(text.splitlines()) > 300
+
+
+async def test_release_digest_and_auto_announce(monkeypatch):
+    from app import announce, settings as st
+    text = CL.replace("# История", "# История")
+    msg = announce._digest(text, "0.1.0", "0.3.0")
+    assert "0.3.0" in msg and "Также в прошлых версиях" in msg and "0.2.0" in msg
+    await db.kv_set("announced:0.1.0", True)
+    s = await st.get()
+    await st.update({"community": {**s["community"], "chat_id": -100, "topics": {"news": 5}, "announce_releases": True}})
+    monkeypatch.setattr(announce, "__version__", "0.1.0")
+    await announce.auto()  # 0.1.0 уже опубликован — ничего не шлём
+    assert not [1 for m, p in SENT if m == "sendMessage" and p.get("message_thread_id") == 5]

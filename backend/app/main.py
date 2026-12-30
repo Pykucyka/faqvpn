@@ -44,8 +44,9 @@ async def lifespan(app: FastAPI):
             log.exception("bot setup failed")
     tasks.append(asyncio.create_task(scheduler.loop()))
     if config.BOT_TOKEN:
-        from . import updates
+        from . import announce, updates
         tasks.append(asyncio.create_task(updates.report_after_restart()))
+        tasks.append(asyncio.create_task(announce.auto()))
     log.info("FAQ VPN %s started%s", __version__, " (demo)" if config.DEMO_MODE else "")
     yield
     for t in tasks:

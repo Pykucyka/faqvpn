@@ -570,6 +570,17 @@ async def community_setup(a: dict = Depends(admin)):
     return {"text": await community.setup_topics()}
 
 
+class CommunityIn(BaseModel):
+    announce_releases: bool
+
+
+@router.put("/community")
+async def community_put(body: CommunityIn, a: dict = Depends(admin)):
+    s = await settings.get()
+    await settings.update({"community": {**s["community"], "announce_releases": body.announce_releases}})
+    return await community_get(a)
+
+
 class NewsIn(BaseModel):
     text: str
 
