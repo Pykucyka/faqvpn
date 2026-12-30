@@ -36,7 +36,7 @@ APPS = [
 
 def public_settings(s: dict) -> dict:
     keys = ("brand", "tagline", "currency", "support_url", "channel_url", "trial_enabled", "trial_days",
-            "ref_enabled", "ref_percent", "ref_welcome_days", "theme", "status_page")
+            "ref_enabled", "ref_percent", "ref_welcome_days", "theme", "status_page", "home_banner")
     return {k: s[k] for k in keys}
 
 

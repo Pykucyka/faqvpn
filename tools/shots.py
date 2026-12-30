@@ -66,6 +66,10 @@ def shoot():
     base = f"http://127.0.0.1:{PORT}"
     import httpx
     h = {"X-Init-Data": init_data(UID, "Юрич")}
+    httpx.put(f"{base}/api/admin/settings", headers=h, json={
+        "status_page": [{"flag": "🇳🇱", "name": "Нидерланды", "state": "ok"}, {"flag": "🇩🇪", "name": "Германия", "state": "ok"},
+                        {"flag": "🇫🇮", "name": "Финляндия", "state": "slow"}],
+        "home_banner": {"enabled": True, "title": "−20% на 12 месяцев", "text": "Только до 11 января", "button": "Выбрать", "action": "plans"}})
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.getenv("PX_CHROME", "/root/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"))
         for theme in ("lime", "sky", "graphite", "lime-light"):

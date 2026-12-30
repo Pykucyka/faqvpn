@@ -73,16 +73,37 @@ export function Client({ me, reload, open: initial }) {
         </section>
       )}
 
+      {sec.status && s.status_page?.length > 0 && (
+        <button class="servers rise" onClick={() => go("status")} aria-label="Статус серверов">
+          {s.status_page.slice(0, 6).map((n, i) => (
+            <span key={i} class="srv"><span class="flag">{n.flag || "🌐"}</span>{n.name}<span class={`dot ${n.state === "ok" ? "ok" : n.state === "down" ? "bad" : "warn"}`} /></span>
+          ))}
+        </button>
+      )}
+
+      {s.home_banner?.enabled && s.home_banner.title && (
+        <button class="promo-card rise" onClick={() => go(s.home_banner.action || "plans")}>
+          <span class="tx"><b>{s.home_banner.title}</b>{s.home_banner.text && <small>{s.home_banner.text}</small>}</span>
+          <span class="promo-btn">{s.home_banner.button || "Смотреть"}</span>
+        </button>
+      )}
+
+      {s.ref_enabled && sec.referral && (
+        <div class="card ref-card rise">
+          <span class="ref-ic"><Icon name="users" /></span>
+          <span class="tx"><b>Пригласи друга</b><small>{s.ref_percent}% с его оплат — тебе на баланс, другу +{s.ref_welcome_days} дн.</small></span>
+          <button class="btn primary small" onClick={() => go("ref")}>Позвать</button>
+        </div>
+      )}
+
       <div class="card list rise">
         {active && <Item icon="wrench" title="Не работает VPN" onClick={() => go("doctor")} />}
-        {s.ref_enabled && sec.referral && <Item icon="users" title="Пригласить друга" val={`${s.ref_percent}%`} onClick={() => go("ref")} />}
         {sec.promo && <Item icon="ticket" title="Промокод" onClick={() => go("promo")} />}
         <Item icon="wallet" title="Баланс" val={money(me.user.balance, cur)} onClick={() => go("topup")} />
         <Item icon="receipt" title="История оплат" onClick={() => go("history")} />
       </div>
 
       <div class="card list rise">
-        {sec.status && s.status_page?.length > 0 && <Item icon="server" title="Статус серверов" onClick={() => go("status")} />}
         {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
         {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
         {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
@@ -104,6 +125,13 @@ export function Client({ me, reload, open: initial }) {
 }
 
 /* ---------- подключение ---------- */
+const APP_COLORS = { nya: "var(--accent)", happ: "#6c5ce7", v2raytun: "#2e7cf6", hiddify: "#00a3ff", streisand: "#ff7a45" };
+const STORE = { ios: "App Store", macos: "App Store", android: "Google Play", windows: "Скачать для Windows", linux: "Скачать для Linux" };
+
+function AppLogo({ app, big }) {
+  return <span class={`app-logo${big ? " big" : ""}`} style={{ background: APP_COLORS[app.id] || "var(--card-2)", color: app.nya ? "var(--on-accent)" : "#fff" }}>{app.name[0].toUpperCase()}</span>;
+}
+
 function Connect({ me, qr }) {
   const [pf, setPf] = useState(platform());
   const apps = me.apps.filter((a) => a.platforms[pf]);
@@ -127,34 +155,38 @@ function Connect({ me, qr }) {
       <div class="steps mt">
         <div class="step"><div>
           <b>Установи приложение</b>
-          <div class="apps">
-            {apps.map((a) => (
-              <button key={a.id} class={`app${a.id === app?.id ? " on" : ""}${a.nya ? " nya" : ""}`} onClick={() => setAppId(a.id)}>
-                <span class="logo">{a.name[0].toUpperCase()}</span>
-                <span class="tx"><b>{a.name}</b>{a.nya && <small>Рекомендуем: подключение в одно касание</small>}</span>
-                <span class="radio" />
-              </button>
-            ))}
-            {!apps.length && <p class="muted">Для этой системы подойдёт любое приложение с поддержкой VLESS — добавь ссылку из шага 2.</p>}
-          </div>
-          {conf.store && <button class="btn ghost small mt" onClick={() => openLink(conf.store)}>Скачать {app.name}</button>}
+          {app ? (
+            <div class="app-hero">
+              <AppLogo app={app} big />
+              <span class="tx"><b>{app.name}</b><small>{app === apps[0] ? "Рекомендуем для этого устройства" : "Выбрано"}</small></span>
+            </div>
+          ) : <p class="muted">Подойдёт любое приложение с поддержкой VLESS — добавь ссылку из шага 2.</p>}
+          {conf.store && <button class="btn primary big mt" onClick={() => openLink(conf.store)}>{STORE[pf] || "Скачать"}</button>}
+          {apps.length > 1 && (
+            <>
+              <p class="fine">Другое приложение:</p>
+              <div class="app-chips">{apps.filter((a) => a.id !== app?.id).map((a) => (
+                <button key={a.id} class="app-chip" onClick={() => setAppId(a.id)}><AppLogo app={a} />{a.name}</button>
+              ))}</div>
+            </>
+          )}
         </div></div>
         <div class="step"><div>
           <b>Добавь подписку</b>
           {conf.deeplink ? (
-            <button class="btn primary" onClick={() => openLink(conf.deeplink.replace("{url}", encodeURIComponent(link)))}>Добавить в {app.name}</button>
+            <button class="btn primary big" onClick={() => openLink(conf.deeplink.replace("{url}", encodeURIComponent(link)))}>Добавить в {app.name}</button>
           ) : (
-            <button class="btn primary" onClick={() => copy(link, "Ссылка скопирована — вставь её в приложение")}>Скопировать ссылку</button>
+            <button class="btn primary big" onClick={() => copy(link, "Ссылка скопирована — вставь её в приложение")}>Скопировать ссылку</button>
           )}
           <div class="row2 mt">
             <button class="btn ghost small" onClick={() => copy(link)}><Icon name="copy" cls="" size={18} />Ссылка</button>
-            <button class="btn ghost small" onClick={() => setShowQr(!showQr)}><Icon name="qr" cls="" size={18} />QR-код</button>
+            <button class="btn ghost small" onClick={() => setShowQr(!showQr)}><Icon name="qr" cls="" size={18} />{showQr ? "Скрыть QR" : "QR-код"}</button>
           </div>
-          {showQr && <div class="qr" dangerouslySetInnerHTML={{ __html: qrSvg }} />}
+          {showQr && <><div class="qr" dangerouslySetInnerHTML={{ __html: qrSvg }} /><p class="fine" style="text-align:center">Отсканируй с другого устройства</p></>}
         </div></div>
         <div class="step"><div>
           <b>Включи VPN</b>
-          <p class="muted">Нажми большую кнопку в приложении. Если что-то не так — «Не работает VPN» на главной.</p>
+          <p class="muted">Открой {app?.name || "приложение"} и нажми большую кнопку подключения. Если что-то не так — «Не работает VPN» на главной.</p>
         </div></div>
       </div>
     </>
@@ -248,6 +280,7 @@ function Plans({ me, reload, done }) {
   const cur = me.settings.currency;
   const price = plan ? (percent ? Math.max(1, Math.round((plan.price * (100 - percent)) / 100)) : plan.price) : 0;
   const perMonth = (p) => Math.round(p.price / Math.max(1, p.days / 30));
+  const base = [...plans].sort((a, b) => a.days - b.days)[0];
 
   const checkCode = async () => {
     setErr("");
@@ -271,13 +304,17 @@ function Plans({ me, reload, done }) {
       <h2>{me.sub.status === "active" ? "Продление" : "Тарифы"}</h2>
       <p class="sub">{me.sub.status === "active" ? `Дни добавятся к текущей подписке (до ${me.sub.expire_date}).` : "Все тарифы — полный доступ ко всем серверам."}</p>
       <div class="plans">
-        {plans.map((p) => (
-          <button key={p.id} class={`plan${p.id === pid ? " on" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
-            <b>{p.name}{p.badge && <span class="badge">{p.badge}</span>}</b>
-            <small>{p.traffic_gb ? `${p.traffic_gb} ГБ` : "Безлимит"} · до {p.devices} {plural(p.devices, "устройства", "устройств", "устройств")}{p.days > 31 ? ` · ${money(perMonth(p), cur)}/мес` : ""}</small>
-            <span class="price">{p.id === pid && percent ? <><s>{money(p.price, cur)}</s>{money(price, cur)}</> : money(p.price, cur)}</span>
-          </button>
-        ))}
+        {plans.map((p) => {
+          const save = base && p.days > base.days ? Math.round((base.price / base.days) * p.days - p.price) : 0;
+          return (
+            <button key={p.id} class={`plan${p.id === pid ? " on" : ""}`} onClick={() => { haptic(); setPid(p.id); }}>
+              <b>{p.name}{p.badge && <span class="badge">{p.badge}</span>}</b>
+              <small>{p.days > 31 ? `${money(perMonth(p), cur)} в месяц` : `${p.traffic_gb ? `${p.traffic_gb} ГБ` : "Безлимит"}`} · до {p.devices} {plural(p.devices, "устройства", "устройств", "устройств")}</small>
+              <span class="price">{p.id === pid && percent ? <><s>{money(p.price, cur)}</s>{money(price, cur)}</> : money(p.price, cur)}
+                {save > 0 && <em>выгода {money(save, cur)}</em>}</span>
+            </button>
+          );
+        })}
       </div>
       {me.settings.theme.sections?.promo && (
         <div class="row2 mt" style="grid-template-columns:1fr auto">
@@ -288,9 +325,12 @@ function Plans({ me, reload, done }) {
       <h3>Способ оплаты</h3>
       <Methods me={me} value={method} onChange={setMethod} allowBalance price={price} />
       {err && <p class="err">{err}</p>}
-      <button class="btn primary mt" style="width:100%" disabled={busy || !plan || !method} onClick={buy}>
-        {busy ? "Создаю счёт…" : `Оплатить ${money(price, cur)}`}
-      </button>
+      <div class="sheet-foot">
+        <button class="btn primary big" disabled={busy || !plan || !method} onClick={buy}>
+          {busy ? "Создаю счёт…" : `Оплатить ${money(price, cur)}`}
+        </button>
+        <p class="fine" style="text-align:center">{plan ? `${plan.name} · дни добавятся сразу после оплаты` : ""}</p>
+      </div>
     </>
   );
 }

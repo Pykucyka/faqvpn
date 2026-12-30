@@ -353,12 +353,26 @@ function Look({ ro, onTheme }) {
         }} /></label>
         {th.logo && <button class="btn small danger" onClick={() => setTh({ logo: "" })}>Убрать</button>}
       </div></div>
+      <h3>Промо-баннер на главной</h3>
+      <div class="group" style="padding:14px">
+        <div class="item" style="padding:0 0 10px;min-height:auto"><span class="tx"><b>Показывать баннер</b><small>Яркая плашка над списком — акция, скидка, новость</small></span>
+          <Toggle on={!!s.home_banner?.enabled} onChange={(v) => setS({ ...s, home_banner: { ...s.home_banner, enabled: v } })} label="Баннер" /></div>
+        {s.home_banner?.enabled && <>
+          <label class="field"><span>Заголовок</span><input class="input" maxLength={40} placeholder="−20% на 12 месяцев" value={s.home_banner.title} onInput={(e) => setS({ ...s, home_banner: { ...s.home_banner, title: e.currentTarget.value } })} /></label>
+          <label class="field"><span>Подпись</span><input class="input" maxLength={70} placeholder="Только до 11 января" value={s.home_banner.text} onInput={(e) => setS({ ...s, home_banner: { ...s.home_banner, text: e.currentTarget.value } })} /></label>
+          <div class="row2">
+            <label class="field"><span>Кнопка</span><input class="input" maxLength={14} value={s.home_banner.button} onInput={(e) => setS({ ...s, home_banner: { ...s.home_banner, button: e.currentTarget.value } })} /></label>
+            <label class="field"><span>Открывает</span><select class="input select" value={s.home_banner.action} onChange={(e) => setS({ ...s, home_banner: { ...s.home_banner, action: e.currentTarget.value } })}>
+              <option value="plans">Тарифы</option><option value="ref">Пригласить друга</option><option value="promo">Промокод</option><option value="topup">Баланс</option><option value="connect">Подключение</option></select></label>
+          </div>
+        </>}
+      </div>
       <h3>Разделы кабинета</h3>
       <div class="group">{Object.entries(SECTIONS).map(([k, t]) => (
         <div class="item" key={k}><span class="tx"><b>{t}</b></span><Toggle on={!!th.sections?.[k]} onChange={(v) => setTh({ sections: { ...th.sections, [k]: v } })} label={t} /></div>))}</div>
       <div class="item" style="padding:8px 0"><span class="tx"><b>Предлагать nya первым</b><small>Рекомендуемое приложение на экране подключения</small></span>
         <Toggle on={s.nya_app} onChange={(v) => setS({ ...s, nya_app: v })} label="nya" /></div>
-      <button class="btn primary mt" style="width:100%" disabled={ro} onClick={async () => { try { await api("/api/admin/settings", { method: "PUT", body: { theme: s.theme, brand: s.brand, tagline: s.tagline, nya_app: s.nya_app } }); say("Сохранено"); haptic("ok"); } catch (e) { say(e.message); } }}>Сохранить</button>
+      <button class="btn primary mt" style="width:100%" disabled={ro} onClick={async () => { try { await api("/api/admin/settings", { method: "PUT", body: { theme: s.theme, brand: s.brand, tagline: s.tagline, nya_app: s.nya_app, home_banner: s.home_banner } }); say("Сохранено"); haptic("ok"); } catch (e) { say(e.message); } }}>Сохранить</button>
     </>
   );
 }

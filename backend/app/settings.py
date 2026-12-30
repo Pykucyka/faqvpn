@@ -28,7 +28,8 @@ DEFAULTS: dict = {
         "terms": "<h2>Пользовательское соглашение</h2><p>Заполните текст в админке → Настройки → Документы.</p>",
         "privacy": "<h2>Политика конфиденциальности</h2><p>Заполните текст в админке → Настройки → Документы.</p>",
     },
-    "status_page": [],          # [{name, flag, state: ok|slow|down}] — показывается в Mini App
+    "status_page": [],
+    "home_banner": {"enabled": False, "title": "", "text": "", "button": "Выбрать", "action": "plans"},          # [{name, flag, state: ok|slow|down}] — показывается в Mini App
     "community": {"chat_id": 0, "topics": {}, "announce_releases": False},
     "site": {"domain": "", "server": "", "status": "", "log": ""},
 }
