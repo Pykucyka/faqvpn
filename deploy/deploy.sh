@@ -1,7 +1,7 @@
 #!/bin/bash
 # Деплой демо-бота Proxima. Использование: deploy/deploy.sh [root@HOST]
 set -e
-HOST=${1:-root@191.44.108.134}
+HOST=${1:-root@150.241.68.108}
 cd "$(dirname "$0")/.."
 (cd webapp && npx vite build >/dev/null)
 ssh $HOST 'id proxima >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -d /opt/proxima proxima; mkdir -p /opt/proxima/backend /opt/proxima/webapp/dist /opt/proxima-backups'
