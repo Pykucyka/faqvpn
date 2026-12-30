@@ -4,7 +4,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+try:
+    load_dotenv()  # локальный запуск; на сервере настройки передаёт systemd/Docker, а сам .env читает только root
+except OSError:
+    pass
 
 BASE = Path(__file__).resolve().parent.parent
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
