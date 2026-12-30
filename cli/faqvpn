@@ -1,0 +1,416 @@
+#!/usr/bin/env bash
+# FAQ VPN CLI — установка, обновление и обслуживание.  faqvpn help
+set -euo pipefail
+
+REPO="${FAQVPN_REPO:-Pykucyka/faqvpn}"
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+ENV="$DIR/.env"
+MODE_FILE="$DIR/.faqvpn-mode"
+[ -f "$MODE_FILE" ] || { [ -f "$DIR/.proxima-mode" ] && mv "$DIR/.proxima-mode" "$MODE_FILE"; } || true  # установки до переименования
+DATA="$DIR/data"
+STATUS="$DATA/update.json"
+cd "$DIR"
+
+# ---------- оформление ----------
+if [ -t 1 ]; then B=$'\033[1m'; D=$'\033[2m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'; else B= D= G= Y= R= C= N=; fi
+say()  { printf '%s\n' "$*"; }
+ok()   { printf ' %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { printf ' %s!%s %s\n' "$Y" "$N" "$*"; }
+die()  { printf ' %s✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
+step() { printf '\n%s%s%s\n' "$B" "$*" "$N"; }
+ask()  { local q="$1" def="${2:-}" v; read -rp " $q${def:+ ${D}[$def]${N}}: " v </dev/tty; printf '%s' "${v:-$def}"; }
+banner() {
+  printf '%s' "$C"
+  cat <<'EOF'
+
+    ·  ─────────────  ·
+       P R O X I M A
+    ·  ─────────────  ·
+EOF
+  printf '%s   VPN-бот и кабинет на своём сервере%s\n' "$D" "$N"
+}
+spin() { # spin "текст" команда...
+  local msg="$1"; shift
+  local log; log=$(mktemp)
+  if [ ! -t 1 ]; then # не терминал (бот, cron, лог) — без анимации
+    if "$@" >"$log" 2>&1; then printf ' ✓ %s\n' "$msg"; rm -f "$log"; return 0; fi
+    printf ' ✗ %s\n' "$msg"; tail -20 "$log" | sed 's/^/   /'; rm -f "$log"; return 1
+  fi
+  ( "$@" >"$log" 2>&1 ) & local pid=$!
+  local f='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
+  while kill -0 $pid 2>/dev/null; do printf '\r %s%s%s %s' "$C" "${f:i++%10:1}" "$N" "$msg"; sleep 0.1; done
+  if wait $pid; then printf '\r %s✓%s %s\n' "$G" "$N" "$msg"; rm -f "$log"
+  else printf '\r %s✗%s %s\n' "$R" "$N" "$msg"; tail -20 "$log" | sed 's/^/   /'; rm -f "$log"; return 1; fi
+}
+
+need_root() { [ "$(id -u)" = 0 ] || die "Запусти от root: sudo faqvpn $*"; }
+mode() { cat "$MODE_FILE" 2>/dev/null || echo docker; }
+envget() { grep -m1 "^$1=" "$ENV" 2>/dev/null | cut -d= -f2- || true; }
+envset() { if grep -q "^$1=" "$ENV" 2>/dev/null; then sed -i "s|^$1=.*|$1=$2|" "$ENV"; else echo "$1=$2" >> "$ENV"; fi; }
+version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$DIR/backend/app/__init__.py"; }
+port() { local p; p=$(envget PORT); echo "${p:-8080}"; }
+health() { curl -fsS -m 5 "http://127.0.0.1:$(port)/health" >/dev/null 2>&1; }
+public_ip() { curl -fsS -m 6 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}'; }
+tg() { curl -fsS -m 15 "https://api.telegram.org/bot$1/$2" "${@:3}"; }
+# json ВЫРАЖЕНИЕ — выражения пишутся только в этом скрипте (не ввод пользователя); сами данные парсит json.load.
+json() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))" "$1"; }
+write_status() { # state version message
+  mkdir -p "$DATA"
+  python3 - "$STATUS" "$1" "$2" "$3" <<'PY'
+import json, sys, time
+p, state, ver, msg = sys.argv[1:]
+try: d = json.load(open(p))
+except Exception: d = {}
+d.update(state=state, version=ver, message=msg, at=int(time.time()))
+if state in ("done", "error"): d["reported"] = False
+json.dump(d, open(p, "w"), ensure_ascii=False)
+PY
+  chmod 666 "$STATUS" 2>/dev/null || true
+}
+latest_tag() { curl -fsSL -m 10 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null | json 'd.get("tag_name","")' 2>/dev/null || true; }
+
+# ---------- окружение ----------
+install_deps() {
+  export DEBIAN_FRONTEND=noninteractive
+  local pkgs=()
+  for p in git curl python3 openssl; do command -v "$p" >/dev/null || pkgs+=("$p"); done
+  [ "$(mode)" = native ] && { dpkg -s python3-venv >/dev/null 2>&1 || pkgs+=(python3-venv); command -v sqlite3 >/dev/null || pkgs+=(sqlite3); }
+  [ ${#pkgs[@]} -eq 0 ] || { apt-get update -qq && apt-get install -y -qq "${pkgs[@]}"; }
+}
+install_docker() { command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh; docker compose version >/dev/null; }
+
+port_owner() { ss -ltnp "sport = :$1" 2>/dev/null | grep -oE 'users:\(\("[^"]+' | head -1 | cut -d'"' -f2; }
+free_port() { local p=8080; while ss -ltn "sport = :$p" | grep -q LISTEN; do p=$((p+1)); done; echo $p; }
+
+webapp_dist() { # готовый кабинет из релиза, иначе сборка
+  local tag="$1" url
+  url="https://github.com/$REPO/releases/download/$tag/webapp-dist.tar.gz"
+  if [ -n "$tag" ] && curl -fsSL -m 60 "$url" -o /tmp/px-dist.tgz; then
+    rm -rf "$DIR/webapp/dist" && mkdir -p "$DIR/webapp/dist" && tar xzf /tmp/px-dist.tgz -C "$DIR/webapp/dist" && rm -f /tmp/px-dist.tgz
+  elif command -v npm >/dev/null; then
+    (cd "$DIR/webapp" && npm ci --no-audit --no-fund && npx vite build)
+  else
+    echo "нет релиза с готовым кабинетом и нет npm"; return 1
+  fi
+}
+
+native_units() {
+  id faqvpn >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -d "$DIR" faqvpn
+  mkdir -p "$DATA" "$DIR/sites" "$DIR/backups"
+  chown -R faqvpn:faqvpn "$DATA"; chown faqvpn:faqvpn "$DIR/sites"; chmod 755 "$DIR/sites"
+  cat > /etc/systemd/system/faqvpn.service <<EOF
+[Unit]
+Description=FAQ VPN (VPN-бот и кабинет)
+After=network-online.target
+
+[Service]
+User=faqvpn
+WorkingDirectory=$DIR/backend
+EnvironmentFile=$ENV
+Environment=DATA_DIR=$DATA WEBAPP_DIST=$DIR/webapp/dist SITES_DIR=$DIR/sites SITES_ROOT_IN_CADDY=$DIR/sites FAQVPN_UPDATER=1
+ExecStart=$DIR/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $(port) --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$DATA $DIR/sites
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+updater_units() {
+  # бот/админка кладут data/update.request — этот юнит запускает обновление от root
+  cat > /etc/systemd/system/faqvpn-updater.path <<EOF
+[Unit]
+Description=FAQ VPN: обновление по кнопке из бота
+[Path]
+PathExists=$DATA/update.request
+[Install]
+WantedBy=multi-user.target
+EOF
+  cat > /etc/systemd/system/faqvpn-updater.service <<EOF
+[Unit]
+Description=FAQ VPN: обновление
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/faqvpn update --yes --from-bot
+EOF
+  if [ "$(mode)" = native ] && command -v caddy >/dev/null; then
+    cat > /etc/systemd/system/faqvpn-sites.path <<EOF
+[Unit]
+Description=FAQ VPN: новые сайты из админки
+[Path]
+PathChanged=$DIR/sites
+[Install]
+WantedBy=multi-user.target
+EOF
+    cat > /etc/systemd/system/faqvpn-sites.service <<EOF
+[Unit]
+Description=FAQ VPN: перечитать Caddy
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && systemctl reload caddy'
+EOF
+  fi
+  envset FAQVPN_UPDATER 1
+  systemctl daemon-reload
+  systemctl enable -q --now faqvpn-updater.path
+  [ -f /etc/systemd/system/faqvpn-sites.path ] && systemctl enable -q --now faqvpn-sites.path || true
+  ln -sf "$SELF" /usr/local/bin/faqvpn
+}
+
+host_caddy_site() { # домен → reverse_proxy на порт
+  local domain="$1" f=/etc/caddy/Caddyfile
+  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
+  grep -q "import $DIR/sites/\*.caddy" "$f" || printf '\nimport %s/sites/*.caddy\n' "$DIR" >> "$f"
+  if grep -q "^$domain" "$f"; then
+    caddy validate --config "$f" >/dev/null 2>&1 && systemctl reload caddy; return
+  fi
+  cat >> "$f" <<EOF
+
+$domain {
+	encode zstd gzip
+	header -Server
+	request_body {
+		max_size 22MB
+	}
+	reverse_proxy 127.0.0.1:$(port) {
+		lb_try_duration 20s
+	}
+}
+EOF
+  caddy validate --config "$f" >/dev/null 2>&1 || { cp "$(ls -1t "$f".bak-* | head -1)" "$f"; die "Конфиг Caddy не прошёл проверку — откатил"; }
+  systemctl reload caddy
+}
+
+start_app() {
+  if [ "$(mode)" = docker ]; then docker compose up -d --build --remove-orphans
+  else
+    [ -d "$DIR/.venv" ] || python3 -m venv "$DIR/.venv"
+    "$DIR/.venv/bin/pip" install -q -r "$DIR/backend/requirements.txt"
+    native_units; systemctl daemon-reload; systemctl enable -q faqvpn; systemctl restart faqvpn
+  fi
+}
+wait_health() { local i; for i in $(seq 1 60); do health && return 0; sleep 1; done; return 1; }
+
+# ---------- команды ----------
+cmd_install() {
+  need_root install
+  banner
+  local token domain admin ip owner80 mode_now
+  step "1. Бот"
+  if [ -f "$ENV" ] && [ -n "$(envget BOT_TOKEN)" ]; then ok "Настройки уже есть (.env) — пропускаю вопросы"; token=$(envget BOT_TOKEN); domain=$(envget DOMAIN)
+  else
+    say " Создай бота в ${B}@BotFather${N} → /newbot и пришли сюда токен."
+    while :; do
+      token=$(ask "Токен бота")
+      local me; me=$(tg "$token" getMe 2>/dev/null | json 'd["result"]["username"]' 2>/dev/null || true)
+      [ -n "$me" ] && { ok "Бот @$me на связи"; break; }
+      warn "Telegram не принял токен, проверь и вставь ещё раз"
+    done
+    step "2. Админ"
+    say " Открой ${B}t.me/$me${N} и отправь боту любое сообщение — я узнаю твой ID."
+    tg "$token" deleteWebhook >/dev/null 2>&1 || true
+    admin=""
+    for i in $(seq 1 60); do
+      admin=$(tg "$token" "getUpdates?timeout=5&allowed_updates=%5B%22message%22%5D" 2>/dev/null \
+        | json '[u["message"]["from"]["id"] for u in d["result"] if "message" in u][-1] if d["result"] else ""' 2>/dev/null || true)
+      [ -n "$admin" ] && break
+      printf '\r %s⠿%s жду сообщение… %ss ' "$C" "$N" $((i*5))
+    done
+    printf '\r'
+    [ -n "$admin" ] && ok "Админ: $admin" || admin=$(ask "Не дождался. Введи свой Telegram ID вручную (@userinfobot)")
+    step "3. Домен кабинета"
+    ip=$(public_ip)
+    say " Создай A-запись домена (например bot.example.com) → ${B}$ip${N}"
+    while :; do
+      domain=$(ask "Домен" | tr 'A-Z' 'a-z')
+      [[ "$domain" =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || { warn "Нужен домен вида bot.example.com"; continue; }
+      local res; res=$(getent ahostsv4 "$domain" | awk '{print $1}' | sort -u | tr '\n' ' ')
+      if [[ " $res " == *" $ip "* ]]; then ok "$domain → $ip"; break; fi
+      warn "$domain сейчас указывает на: ${res:-никуда}. Сертификат не выпустится, пока DNS не обновится."
+      [ "$(ask "Продолжить всё равно? (да/нет)" нет)" = да ] && break
+    done
+    cp "$DIR/.env.example" "$ENV"; chmod 600 "$ENV"
+    envset BOT_TOKEN "$token"; envset ADMIN_IDS "$admin"; envset DOMAIN "$domain"
+    envset PUBLIC_URL "https://$domain"; envset SECRET "$(openssl rand -hex 24)"
+  fi
+
+  step "4. Сервер"
+  owner80=$(port_owner 80 || true)
+  if [ -f "$MODE_FILE" ]; then ok "Режим: $(mode)"
+  elif [ -z "$owner80" ]; then echo docker > "$MODE_FILE"; ok "Порты 80/443 свободны — ставлю в Docker со своим Caddy (HTTPS сам)"
+  elif [ "$owner80" = caddy ]; then echo native > "$MODE_FILE"; envset PORT "$(free_port)"; ok "На сервере уже есть Caddy — встраиваюсь в него (порт $(port))"
+  else die "Порт 80 занят ($owner80). Освободи его или поставь Caddy — тогда FAQ VPN встроится сама."; fi
+  spin "Системные пакеты" install_deps
+  [ "$(mode)" = docker ] && spin "Docker" install_docker
+  if [ "$(mode)" = native ]; then
+    spin "Кабинет (Mini App)" webapp_dist "$(git -C "$DIR" describe --tags --exact-match 2>/dev/null || latest_tag)"
+  fi
+  mkdir -p "$DATA" "$DIR/sites" "$DIR/backups"; [ "$(mode)" = docker ] && chown -R 10001 "$DATA" "$DIR/sites"
+  spin "Запуск" start_app
+  [ "$(mode)" = native ] && spin "HTTPS через Caddy" host_caddy_site "$(envget DOMAIN)"
+  spin "Обновления по кнопке из бота" updater_units
+  spin "Проверка" wait_health
+
+  step "Готово"
+  local bot; bot=$(tg "$(envget BOT_TOKEN)" getMe 2>/dev/null | json 'd["result"]["username"]' 2>/dev/null || echo бот)
+  say " ${G}FAQ VPN $(version) работает.${N}"
+  say " Бот:      ${B}https://t.me/$bot${N} → /start"
+  say " Админка:  команда ${B}/admin${N} в боте"
+  say " Кабинет:  ${B}https://$(envget DOMAIN)${N}"
+  say " Сервер:   ${B}faqvpn help${N}"
+}
+
+cmd_update() {
+  need_root update
+  local yes=0 frombot=0 target cur
+  for a in "$@"; do case $a in --yes|-y) yes=1;; --from-bot) frombot=1;; esac; done
+  [ $frombot = 1 ] && rm -f "$DATA/update.request"
+  cur=$(version)
+  git -C "$DIR" fetch -q --tags --force origin || { write_status error "$cur" "Не достучался до GitHub"; die "Не достучался до GitHub"; }
+  # новейший релизный тег прямо из git — без задержек кэша GitHub API
+  target=$(git -C "$DIR" tag -l 'v[0-9]*' --sort=-v:refname | head -1)
+  [ -n "$target" ] || target=origin/main
+  local newver; newver=$(git -C "$DIR" show "$target:backend/app/__init__.py" 2>/dev/null | sed -n 's/^__version__ = "\(.*\)"/\1/p')
+  if [ "$newver" = "$cur" ]; then ok "Уже последняя версия $cur"; write_status noop "$cur" "Уже стоит последняя версия"; return; fi
+  say " ${B}$cur → $newver${N}"
+  git -C "$DIR" show "$target:CHANGELOG.md" 2>/dev/null | awk -v v="$newver" '$0 ~ "^## "v {f=1; next} /^## /{f=0} f' | sed 's/^/   /' | head -25
+  if [ $yes = 0 ] && [ "$(ask "Обновить? (да/нет)" да)" != да ]; then say " Отменено"; return; fi
+  write_status running "$newver" "Сохраняю бэкап"
+  cmd_backup >/dev/null 2>&1 || true
+  write_status running "$newver" "Скачиваю $newver"
+  git -C "$DIR" -c advice.detachedHead=false checkout -q --force "$target" || { write_status error "$cur" "git checkout не удался"; die "git checkout не удался"; }
+  # дальше работает CLI уже новой версии — у неё могут быть свои шаги (миграции, новые юниты)
+  exec "$DIR/cli/faqvpn" _finish "$cur" "$newver" "${target#origin/}"
+}
+
+cmd_finish() { # внутренний шаг обновления: cur newver tag
+  local cur="$1" newver="$2" tag="$3"
+  ln -sf "$DIR/cli/faqvpn" /usr/local/bin/faqvpn
+  cmd_migrate
+  if [ "$(mode)" = native ]; then
+    write_status running "$newver" "Ставлю кабинет"
+    webapp_dist "$tag" >/dev/null 2>&1 || webapp_dist "" >/dev/null 2>&1 || warn "кабинет не обновился"
+  fi
+  write_status running "$newver" "Перезапускаю"
+  spin "Перезапуск" start_app || { write_status error "$cur" "Не запустилось — смотри faqvpn logs"; die "Не запустилось"; }
+  if wait_health; then ok "Обновлено до $newver"; write_status done "$newver" "Обновлено до $newver"
+  else write_status error "$newver" "Сервис не отвечает после обновления — faqvpn logs"; die "Сервис не отвечает"; fi
+}
+
+cmd_migrate() { # установка до переименования Proxima → FAQ VPN: переводим юниты и команду на новые имена
+  [ -f /etc/systemd/system/proxima.service ] || [ -f /etc/systemd/system/proxima-updater.path ] || return 0
+  say " Переезд на имя FAQ VPN"
+  systemctl disable -q --now proxima-updater.path proxima-sites.path 2>/dev/null || true
+  if [ "$(mode)" = native ]; then systemctl disable -q --now proxima 2>/dev/null || true; fi
+  rm -f /etc/systemd/system/proxima.service /etc/systemd/system/proxima-{updater,sites}.{path,service}
+  if [ "$(mode)" = native ]; then native_units; systemctl daemon-reload; systemctl enable -q faqvpn; fi
+  updater_units
+  ln -sf "$DIR/cli/faqvpn" /usr/local/bin/proxima   # старая команда продолжает работать
+}
+
+cmd_check() {
+  local cur lat; cur=$(version); lat=$(latest_tag)
+  say " Установлена: ${B}$cur${N}"; say " Последняя:   ${B}${lat:-нет данных}${N}"
+  [ -n "$lat" ] && [ "${lat#v}" != "$cur" ] && say " ${Y}Есть обновление → faqvpn update${N}" || true
+}
+
+cmd_status() {
+  say " FAQ VPN ${B}$(version)${N} · режим ${B}$(mode)${N} · $DIR"
+  health && ok "Сервис отвечает (порт $(port))" || warn "Сервис не отвечает"
+  local t; t=$(envget BOT_TOKEN)
+  if [ -n "$t" ]; then
+    local wh; wh=$(tg "$t" getWebhookInfo 2>/dev/null | json '"{} · ждут {} · {}".format(d["result"].get("url","—")[:45], d["result"].get("pending_update_count",0), d["result"].get("last_error_message","без ошибок"))' 2>/dev/null || echo "нет ответа")
+    say " Вебхук: $wh"
+  fi
+  [ -f "$DATA/faqvpn.sqlite3" ] && say " База: $(du -h "$DATA/faqvpn.sqlite3" | cut -f1) · бэкапов: $(ls "$BK"/*.sqlite3 2>/dev/null | wc -l)"
+  systemctl is-active -q faqvpn-updater.path 2>/dev/null && ok "Обновление из бота включено" || warn "Обновление из бота выключено — faqvpn install"
+}
+
+cmd_doctor() {
+  local d ip; d=$(envget DOMAIN); ip=$(public_ip)
+  step "Диагностика"
+  [ -f "$ENV" ] && ok ".env на месте" || die ".env нет — faqvpn install"
+  tg "$(envget BOT_TOKEN)" getMe >/dev/null 2>&1 && ok "Токен бота рабочий" || warn "Telegram не принимает токен"
+  [[ " $(getent ahostsv4 "$d" | awk '{print $1}' | tr '\n' ' ') " == *" $ip "* ]] && ok "DNS: $d → $ip" || warn "DNS: $d не указывает на $ip"
+  curl -fsS -m 8 "https://$d/health" >/dev/null 2>&1 && ok "HTTPS отвечает" || warn "https://$d/health не отвечает"
+  health && ok "Приложение живо" || warn "Приложение не отвечает — faqvpn logs"
+  local free; free=$(df -Pm "$DIR" | awk 'NR==2{print $4}'); [ "$free" -gt 500 ] && ok "Свободно на диске: ${free} МБ" || warn "Мало места: ${free} МБ"
+}
+
+BK="$DATA/backups"   # одна папка и для CLI, и для админки
+cmd_backup() {
+  mkdir -p "$BK"
+  local f="$BK/faqvpn-$(date +%Y%m%d-%H%M%S).sqlite3"
+  local db="$DATA/faqvpn.sqlite3"; [ -f "$db" ] || db="$DATA/proxima.sqlite3"
+  [ -f "$db" ] || { warn "Базы ещё нет"; return 0; }
+  python3 -c "import sqlite3,sys; s=sqlite3.connect(sys.argv[1]); d=sqlite3.connect(sys.argv[2]); s.backup(d)" "$db" "$f"
+  ls -1t "$BK"/*.sqlite3 2>/dev/null | tail -n +31 | xargs -r rm -f
+  chown -R --reference="$DATA" "$BK" 2>/dev/null || true
+  ok "Бэкап: $f"
+}
+
+cmd_restore() {
+  need_root restore
+  local f="${1:-}"; [ -f "$f" ] || { ls -1t "$BK"/*.sqlite3 2>/dev/null | head; die "Укажи файл: faqvpn restore $BK/faqvpn-….sqlite3"; }
+  [ "$(ask "Заменить текущую базу на $(basename "$f")? (да/нет)" нет)" = да ] || return
+  cmd_backup; cmd_stop
+  cp "$f" "$DATA/faqvpn.sqlite3"; rm -f "$DATA"/faqvpn.sqlite3-{wal,shm}
+  [ "$(mode)" = docker ] && chown 10001 "$DATA/faqvpn.sqlite3" || chown faqvpn:faqvpn "$DATA/faqvpn.sqlite3"
+  cmd_start; ok "База восстановлена"
+}
+
+cmd_logs()    { if [ "$(mode)" = docker ]; then docker compose logs -f --tail 100 faqvpn; else journalctl -u faqvpn -f -n 100 --no-pager; fi; }
+cmd_restart() { need_root; if [ "$(mode)" = docker ]; then docker compose restart faqvpn; else systemctl restart faqvpn; fi; wait_health && ok "Перезапущено"; }
+cmd_stop()    { need_root; if [ "$(mode)" = docker ]; then docker compose stop faqvpn; else systemctl stop faqvpn; fi; }
+cmd_start()   { need_root; if [ "$(mode)" = docker ]; then docker compose start faqvpn; else systemctl start faqvpn; fi; }
+cmd_config()  { need_root; "${EDITOR:-nano}" "$ENV"; cmd_restart; }
+
+cmd_uninstall() {
+  need_root
+  [ "$(ask "Удалить FAQ VPN? База останется в $DATA (да/нет)" нет)" = да ] || return
+  cmd_backup || true
+  if [ "$(mode)" = docker ]; then docker compose down; else systemctl disable -q --now faqvpn || true; rm -f /etc/systemd/system/faqvpn.service; fi
+  systemctl disable -q --now faqvpn-updater.path faqvpn-sites.path 2>/dev/null || true
+  rm -f /etc/systemd/system/faqvpn-{updater,sites}.{path,service} /usr/local/bin/faqvpn; systemctl daemon-reload
+  ok "Удалено. Папка $DIR с базой и бэкапами не тронута."
+}
+
+cmd_help() {
+  banner
+  cat <<EOF
+
+ ${B}faqvpn install${N}    мастер установки (бот, админ, домен, HTTPS)
+ ${B}faqvpn update${N}     обновиться до последнего релиза (бэкап делается сам)
+ ${B}faqvpn check${N}      есть ли обновление
+ ${B}faqvpn status${N}     версия, сервис, вебхук, база
+ ${B}faqvpn doctor${N}     диагностика: токен, DNS, HTTPS, диск
+ ${B}faqvpn logs${N}       логи в реальном времени
+ ${B}faqvpn restart${N}    перезапуск · ${B}stop${N} · ${B}start${N}
+ ${B}faqvpn backup${N}     бэкап базы в data/backups (хранится 30)
+ ${B}faqvpn restore${N} f  восстановить базу из бэкапа
+ ${B}faqvpn config${N}     изменить .env и перезапустить
+ ${B}faqvpn uninstall${N}  удалить (база останется)
+
+ Обновиться можно и из бота: /update или «Админка → Ещё → Система».
+EOF
+}
+
+case "${1:-help}" in
+  install) shift; cmd_install "$@";;
+  _finish) shift; cmd_finish "$@";;
+  _migrate) cmd_migrate;;
+  update) shift; cmd_update "$@";;
+  check) cmd_check;; status) cmd_status;; doctor) cmd_doctor;;
+  backup) cmd_backup;; restore) shift; cmd_restore "$@";;
+  logs) cmd_logs;; restart) cmd_restart;; stop) cmd_stop;; start) cmd_start;;
+  config) cmd_config;; uninstall) cmd_uninstall;; version|-v|--version) version;;
+  *) cmd_help;;
+esac

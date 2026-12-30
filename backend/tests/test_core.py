@@ -269,3 +269,15 @@ async def test_report_after_restart_waits_for_result(monkeypatch):
     assert any(m == "sendMessage" and "обновлена" in p["text"] for m, p in SENT)
     assert _j.loads(updates.STATUS.read_text())["reported"] is True
     updates.STATUS.unlink()
+
+
+def test_cli_is_complete():
+    """CLI попадает в каждый релиз — проверяем, что он цел и в нём есть все команды."""
+    import subprocess
+    from pathlib import Path
+    cli = Path(__file__).resolve().parents[2] / "cli" / "faqvpn"
+    text = cli.read_text()
+    assert subprocess.run(["bash", "-n", str(cli)]).returncode == 0
+    for cmd in ("install)", "update)", "_finish)", "_migrate)", "status)", "doctor)", "backup)", "restore)", "uninstall)"):
+        assert cmd in text, cmd
+    assert len(text.splitlines()) > 300
