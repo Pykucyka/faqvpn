@@ -34,6 +34,27 @@ class RemnawavePanel(Panel):
         squads = await self.options()
         return {"ok": True, "info": f"сквадов: {len(squads['squads'])}"}
 
+    async def system_stats(self) -> dict | None:
+        try:
+            st = await self._req("GET", "/api/system/stats")
+        except PanelError:
+            return None
+        users = st.get("users", st)
+        nodes = st.get("nodes") or st.get("onlineStats") or {}
+        online = users.get("onlineLastMinute") or users.get("online") or st.get("onlineUsers") or 0
+        total = users.get("totalUsers") or users.get("total") or st.get("totalUsers") or 0
+        traffic = st.get("totalTraffic") or (st.get("bandwidth") or {}).get("total") or users.get("totalTrafficBytes") or 0
+
+        def _num(x):
+            if isinstance(x, (int, float)):
+                return int(x)
+            if isinstance(x, str) and x.replace(".", "").isdigit():
+                return int(float(x))
+            return 0
+        return {"online": _num(online), "total": _num(total), "traffic_bytes": _num(traffic),
+                "nodes_online": _num(nodes.get("online", 0)) if isinstance(nodes, dict) else 0,
+                "nodes_total": _num(nodes.get("total", 0)) if isinstance(nodes, dict) else 0}
+
     async def options(self) -> dict:
         data = await self._req("GET", "/api/internal-squads")
         items = data.get("internalSquads", data if isinstance(data, list) else [])

@@ -36,6 +36,10 @@ class Panel:
     async def test(self) -> dict:
         raise NotImplementedError
 
+    async def system_stats(self) -> dict | None:
+        """Сводка панели для дашборда: {online, total, traffic_bytes, nodes_online, nodes_total}. None — нет данных."""
+        return None
+
     async def options(self) -> dict:
         """Что можно выбрать в админке: сквады / инбаунды."""
         return {}

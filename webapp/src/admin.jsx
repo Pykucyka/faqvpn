@@ -69,9 +69,14 @@ function Setup({ s, go }) {
   );
 }
 
+function gbFmt(b) { const g = (b || 0) / 1024 ** 3; return g >= 1024 ? `${(g / 1024).toFixed(1)} ТБ` : g >= 1 ? `${g.toFixed(0)} ГБ` : `${Math.round(g * 1024)} МБ`; }
+
 function Dashboard({ d, go }) {
   const max = Math.max(...d.series.map((x) => x.revenue), 1);
-  const kind = { join: "Новый клиент", pay: "Оплата", grant: "Подписка", admin: "Админ", error: "Ошибка", news: "Новость" };
+  const jmax = Math.max(...d.series.map((x) => x.joins), 1);
+  const kind = { join: "Новый клиент", pay: "Оплата", grant: "Подписка", admin: "Админ", error: "Ошибка", news: "Новость", winback: "Возврат", license: "Лицензия", control: "Пульт" };
+  const p = d.panel;
+  const trend = d.revenue_week_prev > 0 ? Math.round((d.revenue_week - d.revenue_week_prev) / d.revenue_week_prev * 100) : (d.revenue_week > 0 ? 100 : 0);
   return (
     <>
       <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="bal" onClick={() => (location.search = "")}>Кабинет</button></div>
@@ -84,20 +89,36 @@ function Dashboard({ d, go }) {
           <button class="btn primary small" onClick={() => tg?.openTelegramLink?.("https://t.me/FAQvpnbot?start=license")}>Купить лицензию</button>
         </div>
       )}
-      <div class="kpis mt">
-        <div class="kpi wide"><span>Выручка за 30 дней</span><b>{money(d.month_revenue)}</b>
-          <div class="chart" aria-label="Выручка по дням">{d.series.map((x) => <i key={x.d} class={x.revenue ? "" : "z"} style={{ height: `${Math.max(2, (x.revenue / max) * 100)}%` }} title={`${x.d}: ${x.revenue}`} />)}</div>
-          <div class="chart-x"><span>{d.series[0].d.slice(5).split("-").reverse().join(".")}</span><span>сегодня</span></div>
+
+      {/* Главный блок выручки */}
+      <section class="rev-hero">
+        <div class="rev-top">
+          <div><span class="rev-label">Выручка за 30 дней</span><b class="rev-big">{money(d.month_revenue)}</b></div>
+          {trend !== 0 && <span class={`trend ${trend > 0 ? "up" : "down"}`}>{trend > 0 ? "↑" : "↓"} {Math.abs(trend)}%<small>за неделю</small></span>}
         </div>
-        <div class="kpi"><span>Сегодня</span><b>{money(d.today_revenue)}</b></div>
-        <div class="kpi"><span>Новых за сутки</span><b>{d.today_joins}</b></div>
-        <div class="kpi"><span>Активных подписок</span><b>{d.active}</b></div>
-        <div class="kpi"><span>Из них платных</span><b>{d.active_paid}</b></div>
-        <div class="kpi"><span>Пробник → оплата</span><b>{d.trial_conversion}%</b></div>
-        <div class="kpi"><span>Закончатся за 3 дня</span><b>{d.expiring_3d}</b></div>
-        <div class="kpi"><span>Всего клиентов</span><b>{d.users}</b></div>
-        <div class="kpi"><span>Платили хоть раз</span><b>{d.payers}</b></div>
+        <div class="chart tall">{d.series.map((x) => <i key={x.d} class={x.revenue ? "" : "z"} style={{ height: `${Math.max(3, (x.revenue / max) * 100)}%` }} title={`${x.d}: ${x.revenue}`} />)}</div>
+        <div class="chart-x"><span>{d.series[0].d.slice(5).split("-").reverse().join(".")}</span><span>сегодня {money(d.today_revenue)}</span></div>
+      </section>
+
+      {/* Живые цифры сервиса */}
+      <div class="live-row">
+        {p && <div class="live"><span class="live-dot" />{p.online}<small>онлайн сейчас</small></div>}
+        <div class="live">{d.active}<small>активных</small></div>
+        <div class="live">{d.users}<small>всего клиентов</small></div>
+        {p && p.traffic_bytes > 0 && <div class="live">{gbFmt(p.traffic_bytes)}<small>трафик</small></div>}
       </div>
+
+      {/* Ключевые метрики */}
+      <div class="grid2">
+        <div class="mcard"><span>Сегодня</span><b>{money(d.today_revenue)}</b><em>новых {d.today_joins}</em></div>
+        <div class="mcard"><span>За неделю</span><b>{money(d.revenue_week)}</b><em>средний чек {money(d.avg_check)}</em></div>
+        <div class="mcard"><span>Платных подписок</span><b>{d.active_paid}</b><em>на пробнике {d.trials_active}</em></div>
+        <div class="mcard"><span>Пробник → оплата</span><b>{d.trial_conversion}%</b><em>платили {d.payers}</em></div>
+        <div class="mcard"><span>ARPU</span><b>{money(d.arpu)}</b><em>с платящего</em></div>
+        <div class="mcard warn-tile" onClick={() => go("users")}><span>Истекают за 3 дня</span><b>{d.expiring_3d}</b><em>напомнить →</em></div>
+      </div>
+      {p && (p.nodes_total > 0) && <div class="nodes-line"><span class={`dot ${p.nodes_online >= p.nodes_total ? "ok" : p.nodes_online ? "warn" : "bad"}`} />Серверы: {p.nodes_online} из {p.nodes_total} в строю</div>}
+
       <div class="group-t">Последние события</div>
       <div class="group">{d.log.length ? d.log.map((l, i) => (
         <Item key={i} title={kind[l.kind] || l.kind} sub={`${l.text}${l.user_id ? ` · ${l.user_id}` : ""}`} val={fdt(l.at)} />
@@ -307,7 +328,8 @@ function Payments() {
 const MORE = [["sources", "Источники и ссылки", "hash", "UTM-метки, откуда клиенты, конверсия"], ["integrations", "Интеграции", "bolt", "Вебхук событий для CRM и автоматизаций"], ["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"], ["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
   ["bc", "Рассылки", "megaphone", "Сообщения по сегментам"], ["texts", "Тексты бота", "type", "Уведомления и ответы"],
   ["settings", "Настройки", "cog", "Пробник, партнёрка, поддержка, документы"], ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
-  ["community", "Сообщество", "hash", "Топики, правила, новости"]];
+];
+const MORE_SERVER = [["community", "Сообщество", "hash", "Топики, правила, новости — только у нас"]];
 
 function More({ ro, onTheme }) {
   const [open, setOpen] = useState("");
@@ -316,7 +338,7 @@ function More({ ro, onTheme }) {
   return (
     <>
       <h1 class="h1">Ещё</h1>
-      <div class="group">{MORE.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}
+      <div class="group">{[...MORE, ...(server ? MORE_SERVER : [])].map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}
         {server && <Item icon="cart" title="Продажа лицензий" sub="Ключи, выручка, выдача и отзыв" onClick={() => setOpen("sales")} />}</div>
       <Sheet open={!!open} onClose={() => setOpen("")}>
         {open === "system" && <System ro={ro} />}

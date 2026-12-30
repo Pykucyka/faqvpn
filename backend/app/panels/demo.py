@@ -14,6 +14,13 @@ class DemoPanel(Panel):
     async def test(self):
         return {"ok": True, "info": "демо-режим, ключи не настоящие"}
 
+    async def system_stats(self):
+        import random
+        from .. import db
+        active = await db.val("SELECT COUNT(DISTINCT user_id) FROM subs WHERE expire_at>?", db.now()) or 0
+        return {"online": max(0, int(active * 0.4) + random.randint(0, 3)), "total": active,
+                "traffic_bytes": active * random.randint(3, 20) * GB, "nodes_online": 3, "nodes_total": 3}
+
     async def create(self, tg_id, username, expire_at, traffic_gb, devices):
         uid = hashlib.sha256(f"demo{tg_id}".encode()).hexdigest()[:16]
         await db.kv_set(f"demo:{uid}", {"exp": expire_at, "gb": traffic_gb, "dev": devices, "on": True,

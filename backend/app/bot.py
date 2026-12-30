@@ -42,7 +42,9 @@ async def handle(update: dict) -> None:
         elif "pre_checkout_query" in update:
             await on_pre_checkout(update["pre_checkout_query"])
         elif "my_chat_member" in update:
-            await community.on_member(update["my_chat_member"])
+            from . import license
+            if license.SERVER:
+                await community.on_member(update["my_chat_member"])
     except Exception:
         log.exception("update %s", update.get("update_id"))
 
@@ -224,7 +226,8 @@ async def admin_command(u: dict, cmd: str, arg: str, m: dict) -> None:
             await tg.safe("sendMessage", chat_id=uid, parse_mode="HTML", text="<b>Пульт FAQ VPN</b>",
                           reply_markup={"inline_keyboard": [[{"text": "🛠 Открыть пульт", "web_app": {"url": config.PUBLIC_URL + "/?open=control"}}]]})
     elif cmd == "/community":
-        await say(await community.setup_topics())
+        from . import license
+        await say(await community.setup_topics() if license.SERVER else "Эта команда только для проекта FAQ VPN.")
     elif cmd == "/news":
         await say(await community.post_news(arg) if arg else "Формат: /news текст новости")
     else:

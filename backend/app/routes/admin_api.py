@@ -32,9 +32,24 @@ async def dashboard(a: dict = Depends(admin)):
     total_users = await db.val("SELECT COUNT(*) FROM users")
     trials = await db.val("SELECT COUNT(*) FROM users WHERE trial_used=1")
     payers = await db.val("SELECT COUNT(DISTINCT user_id) FROM payments WHERE status='paid' AND method!='balance'")
+    week_rev = await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' AND method!='balance' AND paid_at>?", t - 7 * DAY)
+    prev_week = await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' AND method!='balance' AND paid_at BETWEEN ? AND ?", t - 14 * DAY, t - 7 * DAY)
+    paid_cnt = await db.val("SELECT COUNT(*) FROM payments WHERE status='paid' AND method!='balance'")
+    # сводка панели (онлайн, трафик) — best-effort, не роняет дашборд
+    pstats = None
+    try:
+        pstats = await (await panels.default()).system_stats()
+    except Exception:  # noqa: BLE001
+        pstats = None
+    active = await db.val("SELECT COUNT(DISTINCT user_id) FROM subs WHERE expire_at>?", t)
     return {
+        "panel": pstats,
+        "revenue_week": week_rev, "revenue_week_prev": prev_week,
+        "arpu": round((await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' AND method!='balance'")) / payers) if payers else 0,
+        "avg_check": round(await db.val("SELECT COALESCE(AVG(amount),0) FROM payments WHERE status='paid' AND method!='balance'")) if paid_cnt else 0,
         "users": total_users,
-        "active": await db.val("SELECT COUNT(DISTINCT user_id) FROM subs WHERE expire_at>?", t),
+        "active": active,
+        "trials_active": await db.val("SELECT COUNT(DISTINCT user_id) FROM subs WHERE expire_at>? AND is_trial=1", t),
         "active_paid": await db.val("SELECT COUNT(DISTINCT user_id) FROM subs WHERE expire_at>? AND is_trial=0", t),
         "today_revenue": await db.val("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid' "
                                       "AND method!='balance' AND paid_at>?", t - DAY),
@@ -561,6 +576,8 @@ async def site_deploy(body: SiteIn, a: dict = Depends(admin)):
 # ---------- сообщество ----------
 @router.get("/community")
 async def community_get(a: dict = Depends(admin)):
+    if not license.SERVER:
+        raise HTTPException(404, "Сообщество — функция проекта, не отдельной установки")
     s = await settings.get()
     comm = {"chat_id": 0, "topics": s["community"].get("topics", {})} if a["readonly"] else s["community"]
     return {**comm, "topics_all": [{"key": k, "emoji": e, "name": n} for k, e, n, *_ in community.TOPICS]}
