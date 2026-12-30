@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, fdate, fdt, haptic, money, say } from "./api.js";
+import { api, fdate, fdt, haptic, money, plural, say } from "./api.js";
 import { Constructor } from "./constructor.jsx";
 import { Icon, Item, Seg, Sheet, Toggle } from "./ui.jsx";
 
@@ -603,7 +603,7 @@ function System({ ro }) {
       <h3>Сервер</h3>
       <div class="group" style="padding:14px"><div class="kv">
         <span>Работает без перезапуска</span><b>{up}</b>
-        <span>База</span><b>{kb(s.db_size)} · {s.users} клиентов</b>
+        <span>База</span><b>{kb(s.db_size)} · {s.users} {plural(s.users, "клиент", "клиента", "клиентов")}</b>
         <span>Обновление из бота</span><b>{s.updater ? "включено" : "через сервер"}</b>
       </div></div>
       <h3>Бэкапы базы</h3>

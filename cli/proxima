@@ -311,7 +311,7 @@ cmd_status() {
     local wh; wh=$(tg "$t" getWebhookInfo 2>/dev/null | json '"{} · ждут {} · {}".format(d["result"].get("url","—")[:45], d["result"].get("pending_update_count",0), d["result"].get("last_error_message","без ошибок"))' 2>/dev/null || echo "нет ответа")
     say " Вебхук: $wh"
   fi
-  [ -f "$DATA/proxima.sqlite3" ] && say " База: $(du -h "$DATA/proxima.sqlite3" | cut -f1) · бэкапов: $(ls "$DIR"/backups/*.sqlite3 2>/dev/null | wc -l)"
+  [ -f "$DATA/proxima.sqlite3" ] && say " База: $(du -h "$DATA/proxima.sqlite3" | cut -f1) · бэкапов: $(ls "$BK"/*.sqlite3 2>/dev/null | wc -l)"
   systemctl is-active -q proxima-updater.path 2>/dev/null && ok "Обновление из бота включено" || warn "Обновление из бота выключено — proxima install"
 }
 
@@ -326,18 +326,20 @@ cmd_doctor() {
   local free; free=$(df -Pm "$DIR" | awk 'NR==2{print $4}'); [ "$free" -gt 500 ] && ok "Свободно на диске: ${free} МБ" || warn "Мало места: ${free} МБ"
 }
 
+BK="$DATA/backups"   # одна папка и для CLI, и для админки
 cmd_backup() {
-  mkdir -p "$DIR/backups"
-  local f="$DIR/backups/proxima-$(date +%Y%m%d-%H%M%S).sqlite3"
+  mkdir -p "$BK"
+  local f="$BK/proxima-$(date +%Y%m%d-%H%M%S).sqlite3"
   [ -f "$DATA/proxima.sqlite3" ] || { warn "Базы ещё нет"; return 0; }
   python3 -c "import sqlite3,sys; s=sqlite3.connect(sys.argv[1]); d=sqlite3.connect(sys.argv[2]); s.backup(d)" "$DATA/proxima.sqlite3" "$f"
-  ls -1t "$DIR"/backups/*.sqlite3 2>/dev/null | tail -n +31 | xargs -r rm -f
+  ls -1t "$BK"/*.sqlite3 2>/dev/null | tail -n +31 | xargs -r rm -f
+  chown -R --reference="$DATA" "$BK" 2>/dev/null || true
   ok "Бэкап: $f"
 }
 
 cmd_restore() {
   need_root restore
-  local f="${1:-}"; [ -f "$f" ] || { ls -1t "$DIR"/backups/*.sqlite3 2>/dev/null | head; die "Укажи файл: proxima restore backups/proxima-….sqlite3"; }
+  local f="${1:-}"; [ -f "$f" ] || { ls -1t "$BK"/*.sqlite3 2>/dev/null | head; die "Укажи файл: proxima restore $BK/proxima-….sqlite3"; }
   [ "$(ask "Заменить текущую базу на $(basename "$f")? (да/нет)" нет)" = да ] || return
   cmd_backup; cmd_stop
   cp "$f" "$DATA/proxima.sqlite3"; rm -f "$DATA"/proxima.sqlite3-{wal,shm}
@@ -372,7 +374,7 @@ cmd_help() {
  ${B}proxima doctor${N}     диагностика: токен, DNS, HTTPS, диск
  ${B}proxima logs${N}       логи в реальном времени
  ${B}proxima restart${N}    перезапуск · ${B}stop${N} · ${B}start${N}
- ${B}proxima backup${N}     бэкап базы в backups/ (хранится 30)
+ ${B}proxima backup${N}     бэкап базы в data/backups (хранится 30)
  ${B}proxima restore${N} f  восстановить базу из бэкапа
  ${B}proxima config${N}     изменить .env и перезапустить
  ${B}proxima uninstall${N}  удалить (база останется)
