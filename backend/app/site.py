@@ -16,9 +16,10 @@ from . import db, settings
 log = logging.getLogger("site")
 SITES_DIR = Path(os.environ["SITES_DIR"]) if os.getenv("SITES_DIR") else None  # общая папка с Caddy
 SITES_ROOT_IN_CADDY = os.getenv("SITES_ROOT_IN_CADDY", "/srv/sites")  # как эту папку видит Caddy
+THEMES_ALIAS = {"lime": "obsidian", "sky": "porcelain", "graphite": "aurora"}
 THEMES = {
-    "obsidian": {"bg": "#050506", "fg": "#f3f1ec", "muted": "#8d8a84", "line": "#232326", "accent": "#d8c49a",
-                 "card": "#0f0f11", "font": "'Manrope', system-ui, sans-serif"},
+    "obsidian": {"bg": "#1b1b1b", "fg": "#ffffff", "muted": "#a3a3a3", "line": "rgba(255,255,255,.08)", "accent": "#d6f35a",
+                 "card": "#262626", "font": "'Montserrat', system-ui, sans-serif"},
     "porcelain": {"bg": "#f6f7f9", "fg": "#0f1b2d", "muted": "#5b6577", "line": "#dfe3ea", "accent": "#2c55f0",
                   "card": "#ffffff", "font": "'Onest', system-ui, sans-serif"},
     "aurora": {"bg": "#0d0b1f", "fg": "#f1efff", "muted": "#a49fc6", "line": "#2a2550", "accent": "#8ef0cf",
@@ -36,7 +37,7 @@ async def local_ip() -> str:
 
 
 def render_landing(s: dict, plans: list[dict], bot: str) -> str:
-    t = THEMES.get(s["theme"]["name"], THEMES["obsidian"])
+    t = THEMES.get(THEMES_ALIAS.get(s["theme"]["name"], s["theme"]["name"]), THEMES["obsidian"])
     accent = s["theme"].get("accent") or t["accent"]
     e = html.escape
     link = f"https://t.me/{bot}"
@@ -53,7 +54,7 @@ def render_landing(s: dict, plans: list[dict], bot: str) -> str:
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(s['brand'])}</title>
 <meta name="description" content="{e(s['tagline'])}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Onest:wght@400;600;800&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Onest:wght@400;600;800&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{{--bg:{t['bg']};--fg:{t['fg']};--mu:{t['muted']};--ln:{t['line']};--ac:{accent};--cd:{t['card']}}}
 *{{box-sizing:border-box;margin:0}}body{{background:var(--bg);color:var(--fg);font:16px/1.6 {t['font']};

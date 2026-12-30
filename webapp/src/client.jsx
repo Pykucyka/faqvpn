@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
 import { api, cleanHtml, copy, fdate, fdt, gb, haptic, money, openLink, platform, plural, say, tg } from "./api.js";
-import { Icon, Item, Meter, Orbit, Seg, Sheet } from "./ui.jsx";
+import { Icon, Item, Meter, Seg, Sheet } from "./ui.jsx";
 
 const PLATFORMS = [["ios", "iPhone"], ["android", "Android"], ["windows", "Windows"], ["macos", "Mac"], ["linux", "Linux"]];
 
@@ -14,80 +14,81 @@ export function Client({ me, reload, open: initial }) {
   const go = (name, data = null) => { haptic(); setPayload(data); setSheet(name); };
   const close = () => setSheet("");
 
-  const total = useMemo(() => {
-    if (!active) return 30;
-    return sub.is_trial ? s.trial_days || 3 : Math.max(30, sub.days_left);
-  }, [sub]);
+  const trial = async () => {
+    try { await api("/api/app/trial", { method: "POST" }); haptic("ok"); say(`Пробный период на ${s.trial_days} дн. включён`); await reload(); setSheet("connect"); }
+    catch (e) { say(e.message); haptic("err"); }
+  };
+  const left = sub.days_left || 0;
+  const pill = active ? (left <= 3 ? ["warn", "Скоро закончится"] : ["ok", "Активна"]) : sub.status === "expired" ? ["bad", "Закончилась"] : null;
 
   return (
-    <div class="page">
+    <main class="page">
       <header class="top">
         <div class="brand">
-          {s.theme.logo ? <img src={s.theme.logo} alt="" /> : <span class="mark" aria-hidden="true" />}
-          {s.brand}
+          {s.theme.logo ? <img src={s.theme.logo} alt="" /> : <span class="mark" aria-hidden="true">{(s.brand || "V")[0]}</span>}
+          <span>{s.brand}</span>
         </div>
-        <button class="pill" onClick={() => go("topup")} aria-label="Баланс">{money(me.user.balance, cur)}</button>
+        <button class="bal" onClick={() => go("topup")} aria-label="Баланс">{money(me.user.balance, cur)}</button>
       </header>
 
-      <section class="hero enter">
-        <Orbit days={active ? sub.days_left : 0} total={total} live={active}>
-          {active ? (
-            <>
-              <span class="big">{sub.days_left}</span>
-              <span class="big-l">{plural(sub.days_left, "день остался", "дня осталось", "дней осталось")}</span>
-            </>
-          ) : (
-            <>
-              <span class="big">{sub.status === "expired" ? "0" : "—"}</span>
-              <span class="big-l">{sub.status === "expired" ? "подписка закончилась" : "подписки пока нет"}</span>
-            </>
-          )}
-        </Orbit>
-        <div class="status">
-          <span class={`dot ${active ? "ok" : sub.status === "expired" ? "bad" : ""}`} />
-          {active ? `${sub.plan || "Подписка"} до ${sub.expire_date}` : sub.status === "expired" ? `Отключено ${sub.expire_date}` : s.tagline}
-        </div>
-      </section>
-
-      <div class="actions">
-        {active && <button class="btn primary" onClick={() => go("connect")}><Icon name="bolt" cls="" size={20} />Подключить</button>}
-        {!active && me.user.trial_available && (
-          <button class="btn primary" onClick={async () => {
-            try { await api("/api/app/trial", { method: "POST" }); haptic("ok"); say(`Пробный период на ${s.trial_days} дн. включён`); await reload(); setSheet("connect"); }
-            catch (e) { say(e.message); haptic("err"); }
-          }}>Попробовать {s.trial_days} {plural(s.trial_days, "день", "дня", "дней")} бесплатно</button>
-        )}
-        <button class={`btn ${active || me.user.trial_available ? "ghost" : "primary"}`} onClick={() => go("plans")}>
-          {active ? "Продлить" : sub.status === "expired" ? "Продлить подписку" : "Выбрать тариф"}
-        </button>
-      </div>
-
-      {active && (
-        <div class="group enter">
-          <div class="item">
-            <Icon name="signal" />
-            <span class="tx"><b>Трафик</b>{sub.limit ? <Meter used={sub.used} limit={sub.limit} /> : <small>Безлимит</small>}</span>
-            <span class="val">{sub.limit ? `${gb(sub.used)} / ${gb(sub.limit)}` : gb(sub.used)}</span>
+      {sub.status !== "none" ? (
+        <section class="card subcard rise">
+          <div class="sub-top">
+            <span class="sub-name">{sub.plan || "Подписка"}</span>
+            {pill && <span class={`pill ${pill[0]}`}>{pill[1]}</span>}
           </div>
-          {sec.devices && <Item icon="phone" title="Устройства" val={`до ${sub.devices || "∞"}`} onClick={() => go("devices")} />}
-        </div>
+          <div class="sub-days"><b>{active ? left : 0}</b><span>{plural(active ? left : 0, "день", "дня", "дней")}</span></div>
+          <p class="sub-date">{active ? `Действует до ${sub.expire_date}` : `Отключена ${sub.expire_date}. Продли — и всё снова заработает.`}</p>
+          {active && sub.limit > 0 && <><Meter used={sub.used} limit={sub.limit} /><p class="fine">Трафик: {gb(sub.used)} из {gb(sub.limit)}</p></>}
+          <div class="sub-actions">
+            {active && <button class="btn primary big" onClick={() => go("connect")}>Подключить</button>}
+            <button class={`btn big${active ? "" : " primary"}`} onClick={() => go("plans")}>Продлить</button>
+          </div>
+          {active && (
+            <div class="tools">
+              {sec.devices && <button class="tool" onClick={() => go("devices")}><Icon name="phone" />Устройства</button>}
+              <button class="tool" onClick={() => go("connect", "qr")}><Icon name="qr" />QR-код</button>
+              <button class="tool" onClick={() => copy(sub.sub_url, "Ссылка скопирована")}><Icon name="copy" />Ссылка</button>
+            </div>
+          )}
+        </section>
+      ) : me.user.trial_available ? (
+        <section class="card trial rise">
+          <div class="sub-top"><span class="sub-name">Пробный период</span><span class="pill ok">Бесплатно</span></div>
+          <h2 class="trial-title">Попробуй {s.trial_days} {plural(s.trial_days, "день", "дня", "дней")} без оплаты</h2>
+          <p class="sub">Без карты и привязок. Подключение займёт минуту.</p>
+          <div class="facts">
+            <div><b>{s.trial_days}</b><span>{plural(s.trial_days, "день", "дня", "дней")}</span></div>
+            <div><b>∞</b><span>скорость</span></div>
+            <div><b>{me.plans[0]?.devices || 3}</b><span>устройства</span></div>
+          </div>
+          <button class="btn primary big" onClick={trial}>Включить пробный период</button>
+          <button class="btn link" onClick={() => go("plans")}>Сразу выбрать тариф</button>
+        </section>
+      ) : (
+        <section class="card rise">
+          <h2 class="trial-title">Подписки пока нет</h2>
+          <p class="sub">Выбери тариф — подключение займёт минуту.</p>
+          <button class="btn primary big mt" onClick={() => go("plans")}>Выбрать тариф</button>
+        </section>
       )}
 
-      <div class="group">
-        {active && <Item icon="wrench" title="Не работает VPN" sub="Проверим по шагам" onClick={() => go("doctor")} />}
-        {s.ref_enabled && sec.referral && <Item icon="users" title="Пригласить друга" sub={`${s.ref_percent}% с оплат друзей на баланс`} onClick={() => go("ref")} />}
+      <div class="card list rise">
+        {active && <Item icon="wrench" title="Не работает VPN" onClick={() => go("doctor")} />}
+        {s.ref_enabled && sec.referral && <Item icon="users" title="Пригласить друга" val={`${s.ref_percent}%`} onClick={() => go("ref")} />}
         {sec.promo && <Item icon="ticket" title="Промокод" onClick={() => go("promo")} />}
+        <Item icon="wallet" title="Баланс" val={money(me.user.balance, cur)} onClick={() => go("topup")} />
         <Item icon="receipt" title="История оплат" onClick={() => go("history")} />
       </div>
 
-      <div class="group">
+      <div class="card list rise">
         {sec.status && s.status_page?.length > 0 && <Item icon="server" title="Статус серверов" onClick={() => go("status")} />}
         {sec.support && <Item icon="chat" title="Поддержка" onClick={() => openLink(s.support_url)} />}
         {sec.docs && <Item icon="doc" title="Документы" onClick={() => go("docs")} />}
         {me.admin && <Item icon="grid" title="Админка" onClick={() => (location.search = "?open=admin")} />}
       </div>
 
-      <Sheet open={sheet === "connect"} onClose={close}><Connect me={me} /></Sheet>
+      <Sheet open={sheet === "connect"} onClose={close}><Connect me={me} qr={payload === "qr"} /></Sheet>
       <Sheet open={sheet === "plans"} onClose={close}><Plans me={me} reload={reload} done={close} /></Sheet>
       <Sheet open={sheet === "topup"} onClose={close}><Topup me={me} reload={reload} done={close} /></Sheet>
       <Sheet open={sheet === "devices"} onClose={close}><Devices /></Sheet>
@@ -97,16 +98,16 @@ export function Client({ me, reload, open: initial }) {
       <Sheet open={sheet === "docs"} onClose={close}><Docs initial={payload} /></Sheet>
       <Sheet open={sheet === "status"} onClose={close}><Status items={s.status_page} /></Sheet>
       <Sheet open={sheet === "doctor"} onClose={close}><Doctor me={me} go={go} /></Sheet>
-    </div>
+    </main>
   );
 }
 
 /* ---------- подключение ---------- */
-function Connect({ me }) {
+function Connect({ me, qr }) {
   const [pf, setPf] = useState(platform());
   const apps = me.apps.filter((a) => a.platforms[pf]);
   const [appId, setAppId] = useState(apps[0]?.id);
-  const [showQr, setShowQr] = useState(false);
+  const [showQr, setShowQr] = useState(!!qr);
   const app = apps.find((a) => a.id === appId) || apps[0];
   const link = me.sub.sub_url;
   useEffect(() => { setAppId(apps[0]?.id); }, [pf]);

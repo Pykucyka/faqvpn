@@ -50,7 +50,7 @@ function Dashboard({ d }) {
   const kind = { join: "Новый клиент", pay: "Оплата", grant: "Подписка", admin: "Админ", error: "Ошибка", news: "Новость" };
   return (
     <>
-      <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="pill" onClick={() => (location.search = "")}>Кабинет</button></div>
+      <div class="top"><h1 class="h1" style="margin:0">Обзор</h1><button class="bal" onClick={() => (location.search = "")}>Кабинет</button></div>
       <UpdateBanner />
       <div class="kpis mt">
         <div class="kpi wide"><span>Выручка за 30 дней</span><b>{money(d.month_revenue)}</b>
@@ -297,7 +297,8 @@ function More({ ro, onTheme }) {
   );
 }
 
-const THEMES = [["obsidian", "Obsidian", "#000", "#d8c49a", "#f3f1ec"], ["porcelain", "Porcelain", "#f2f4f7", "#2c55f0", "#0f1b2d"], ["aurora", "Aurora", "linear-gradient(135deg,#2a1a6e,#0c0a1d 60%,#0f4a3c)", "#8ef0cf", "#f1efff"]];
+const THEMES = [["lime", "Лайм", "#262626", "#d6f35a", "#fff"], ["sky", "Небо", "#262626", "#4c8dff", "#fff"], ["graphite", "Графит", "#262626", "#f2f2f2", "#fff"]];
+const THEME_ALIAS = { obsidian: "lime", porcelain: "sky", aurora: "graphite" };
 const SECTIONS = { devices: "Устройства", referral: "Пригласить друга", promo: "Промокоды", support: "Поддержка", docs: "Документы", status: "Статус серверов" };
 
 function Look({ ro, onTheme }) {
@@ -309,14 +310,14 @@ function Look({ ro, onTheme }) {
   return (
     <>
       <h2>Внешний вид</h2>
-      <p class="sub">Тема применяется к кабинету клиентов и админке сразу после сохранения.</p>
+      <p class="sub">Светлая или тёмная — как в Telegram у клиента. Тема меняет акцент.</p>
       <div class="themes">{THEMES.map(([k, t, bg, ac, fg]) => (
-        <button key={k} class={`theme-card${th.name === k ? " on" : ""}`} onClick={() => setTh({ name: k })}>
-          <div class="sw" style={{ background: bg, color: fg }}><span style={{ color: ac }}>27</span></div><b>{t}</b>
+        <button key={k} class={`theme-card${(THEME_ALIAS[th.name] || th.name) === k ? " on" : ""}`} onClick={() => setTh({ name: k })}>
+          <div class="sw" style={{ background: bg, color: fg }}><span style={{ background: ac, color: "#141414", borderRadius: 8, padding: "2px 10px", fontSize: 15 }}>27</span></div><b>{t}</b>
         </button>))}</div>
       <label class="field mt"><span>Акцентный цвет (пусто — цвет темы)</span>
-        <div class="row2" style="grid-template-columns:auto 1fr"><input type="color" value={th.accent || "#d8c49a"} onInput={(e) => setTh({ accent: e.currentTarget.value })} style="width:48px;height:48px;border:0;background:none" />
-          <input class="input" value={th.accent} placeholder="#d8c49a" onInput={(e) => setTh({ accent: e.currentTarget.value })} /></div></label>
+        <div class="row2" style="grid-template-columns:auto 1fr"><input type="color" value={th.accent || "#d6f35a"} onInput={(e) => setTh({ accent: e.currentTarget.value })} style="width:48px;height:48px;border:0;background:none" />
+          <input class="input" value={th.accent} placeholder="#d6f35a" onInput={(e) => setTh({ accent: e.currentTarget.value })} /></div></label>
       <label class="field"><span>Название сервиса</span><input class="input" value={s.brand} onInput={(e) => setS({ ...s, brand: e.currentTarget.value })} /></label>
       <label class="field"><span>Слоган</span><input class="input" value={s.tagline} onInput={(e) => setS({ ...s, tagline: e.currentTarget.value })} /></label>
       <div class="field"><span>Логотип</span><div class="media-box">

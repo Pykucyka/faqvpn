@@ -9,17 +9,21 @@ import "./styles.css";
 const params = new URLSearchParams(location.search);
 const open = params.get("open") || tg?.initDataUnsafe?.start_param || "home";
 
+const ALIAS = { obsidian: "lime", porcelain: "sky", aurora: "graphite" };
+let current = null;
 function applyTheme(theme) {
-  const name = ["obsidian", "porcelain", "aurora"].includes(theme?.name) ? theme.name : "obsidian";
-  document.documentElement.dataset.theme = name;
-  const root = document.documentElement.style;
-  if (theme?.accent && /^#[0-9a-f]{6}$/i.test(theme.accent)) root.setProperty("--accent", theme.accent);
-  else root.removeProperty("--accent");
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  current = theme || current;
+  let name = ALIAS[current?.name] || current?.name;
+  if (!["lime", "sky", "graphite"].includes(name)) name = "lime";
+  const root = document.documentElement;
+  root.dataset.theme = name;
+  root.classList.toggle("light", tg?.colorScheme === "light");
+  if (current?.accent && /^#[0-9a-f]{6}$/i.test(current.accent)) root.style.setProperty("--accent", current.accent);
+  else root.style.removeProperty("--accent");
+  const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   try { tg?.setHeaderColor?.(bg); tg?.setBackgroundColor?.(bg); tg?.setBottomBarColor?.(bg); } catch { /* старый клиент */ }
-  document.querySelector(".aurora-sky")?.remove();
-  if (name === "aurora") document.body.insertAdjacentHTML("afterbegin", '<div class="aurora-sky" aria-hidden="true"></div>');
 }
+tg?.onEvent?.("themeChanged", () => applyTheme());
 
 function App() {
   const [me, setMe] = useState(null);

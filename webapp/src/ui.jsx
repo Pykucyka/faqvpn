@@ -62,7 +62,9 @@ export function Sheet({ open, onClose, children }) {
     <>
       <div class="scrim" onClick={onClose} />
       <div class="sheet" role="dialog" aria-modal="true">
-        <div class="sheet-in"><div class="grab" />{children}</div>
+        <div class="sheet-in"><div class="grab" />
+          <button class="sheet-x" aria-label="Закрыть" onClick={onClose}><Icon name="x" size={14} cls="" /></button>
+          {children}</div>
       </div>
     </>
   );
@@ -105,21 +107,4 @@ export function Loading({ text = "Загружаю" }) {
 export function Meter({ used, limit, n = 24 }) {
   const on = limit ? Math.min(n, Math.round((used / limit) * n)) : 0;
   return <div class="meter" aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} class={i < on ? "on" : ""} />)}</div>;
-}
-
-export function Orbit({ days, total = 30, live, children }) {
-  const r = 108, c = 2 * Math.PI * r;
-  const frac = Math.max(0, Math.min(1, days / Math.max(total, 1)));
-  const ang = frac * 2 * Math.PI - Math.PI / 2;
-  return (
-    <div class="orbit">
-      <svg viewBox="0 0 232 232" width="232" height="232" aria-hidden="true">
-        <circle class="track" cx="116" cy="116" r={r} fill="none" stroke-width="1" />
-        <circle class="arc" cx="116" cy="116" r={r} fill="none" stroke-width="2" stroke-linecap="round"
-          stroke-dasharray={c} stroke-dashoffset={c * (1 - frac)} />
-      </svg>
-      <span class="star-pos" style={{ transform: `translate(${Math.cos(ang) * r}px, ${Math.sin(ang) * r}px)` }}><span class={`star${live ? " live" : ""}`} /></span>
-      <div class="orbit-c">{children}</div>
-    </div>
-  );
 }

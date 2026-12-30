@@ -68,24 +68,24 @@ def shoot():
     h = {"X-Init-Data": init_data(UID, "Юрич")}
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.getenv("PX_CHROME", "/root/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"))
-        for theme in ("obsidian", "porcelain", "aurora"):
-            httpx.put(f"{base}/api/admin/settings", headers=h, json={"theme": {"name": theme}})
+        for theme in ("lime", "sky", "graphite", "lime-light"):
+            httpx.put(f"{base}/api/admin/settings", headers=h, json={"theme": {"name": theme.split("-")[0]}})
             ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
             ctx.route("**/telegram-web-app.js*", lambda r: r.fulfill(body="", content_type="text/javascript"))
-            ctx.add_init_script(STUB % (json.dumps(init_data(UID, "Юрич")), UID))
+            ctx.add_init_script((STUB % (json.dumps(init_data(UID, "Юрич")), UID)).replace("colorScheme:'dark'", "colorScheme:'%s'" % ("light" if "light" in theme else "dark")))
             pg = ctx.new_page()
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
             pg.goto(base + "/?open=home"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(1400)
             pg.screenshot(path=str(OUT / f"{theme}-home.png"))
-            if theme == "obsidian":
+            if theme == "lime":
                 for sheet in ("plans", "connect"):
                     pg.goto(base + f"/?open={sheet}"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
                     pg.screenshot(path=str(OUT / f"{theme}-{sheet}.png"))
             pg.goto(base + "/?open=admin"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(900)
             pg.screenshot(path=str(OUT / f"{theme}-admin.png"))
-            if theme in ("obsidian", "aurora"):
+            if theme in ("lime", "lime-light"):
                 pg.get_by_role("button", name="Конструктор").click(); pg.wait_for_timeout(500)
                 pg.get_by_text("Главное меню").first.click(); pg.wait_for_timeout(700)
                 pg.locator(".kb-b").nth(1).click(); pg.wait_for_timeout(300)

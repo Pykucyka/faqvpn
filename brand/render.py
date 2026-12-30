@@ -19,7 +19,7 @@ def mp4(src, dst, fps, size, crf=22):
                     "-crf", str(crf), "-movflags", "+faststart", "-an", dst], check=True)
 
 
-what = sys.argv[1:] or ["hello", "avatar"]
+what = sys.argv[1:] or ["banner", "avatar"]
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path=EXE, args=["--allow-file-access-from-files"])
     if "hello" in what:
@@ -29,6 +29,13 @@ with sync_playwright() as p:
         with tempfile.TemporaryDirectory() as d:
             frames(pg, "#stage", 150, d)
             mp4(d, f"{HERE}/hello.mp4", 30, "960:540")
+    if "banner" in what:
+        pg = br.new_page(viewport={"width": 1280, "height": 720})
+        pg.goto(f"file://{HERE}/banner.html"); pg.wait_for_timeout(800)
+        pg.evaluate("render(0.7)"); pg.locator("#stage").screenshot(path=f"{HERE}/banner.png")
+        with tempfile.TemporaryDirectory() as d:
+            frames(pg, "#stage", 120, d)
+            mp4(d, f"{HERE}/banner.mp4", 30, "1280:720", 20)
     if "avatar" in what:
         pg = br.new_page(viewport={"width": 800, "height": 800})
         pg.goto(f"file://{HERE}/avatar.html"); pg.wait_for_timeout(500)

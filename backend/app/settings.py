@@ -5,7 +5,7 @@ import json
 from . import db
 
 DEFAULTS: dict = {
-    "brand": "Proxima VPN",
+    "brand": "FAQ VPN",
     "tagline": "Свободный интернет в один тап",
     "currency": "₽",
     "support_url": "https://t.me/",
@@ -21,7 +21,7 @@ DEFAULTS: dict = {
     "stars_rate": 1.8,          # ₽ за одну звезду при оплате Stars
     "remind_days": [3, 1, 0],
     "nya_app": True,            # предлагать nya первым на экране установки
-    "theme": {"name": "obsidian", "accent": "", "logo": "", "sections": {
+    "theme": {"name": "lime", "accent": "", "logo": "", "sections": {
         "devices": True, "stats": True, "referral": True, "promo": True, "gifts": False,
         "support": True, "docs": True, "status": True}},
     "docs": {
