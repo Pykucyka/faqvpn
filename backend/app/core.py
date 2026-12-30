@@ -211,11 +211,13 @@ async def apply_paid(payment_id: int, ext_id: str = "") -> bool:
     """Зачислить оплату. Идемпотентно: повторный вебхук ничего не сделает."""
     db_ = await db.conn()
     cur = await db_.execute("UPDATE payments SET status='paid', paid_at=?, ext_id=COALESCE(NULLIF(?,''),ext_id) "
-                            "WHERE id=? AND status='pending'", (db.now(), ext_id, payment_id))
+                            "WHERE id=? AND status IN ('pending','expired')", (db.now(), ext_id, payment_id))
     await db_.commit()
     if cur.rowcount != 1:
         return False
     pay = await db.one("SELECT * FROM payments WHERE id=?", payment_id)
+    if pay["promo"] and not await db.one("SELECT 1 FROM promo_uses WHERE code=? AND user_id=?", pay["promo"], pay["user_id"]):
+        await use_promo(pay["promo"], pay["user_id"])  # счёт истекал и промокод вернули — занимаем снова
     s, tx = await settings.get(), await settings.texts()
     uid = pay["user_id"]
     if pay["kind"] == "plan":

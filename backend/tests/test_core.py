@@ -196,3 +196,13 @@ async def test_percent_promo_reserved_and_released_on_failed_balance_buy():
     ok, _ = await core.buy_with_balance(100, 1, "HALF")
     assert ok and await db.val("SELECT uses_left FROM promos WHERE code='HALF'") == 0
     assert await db.val("SELECT balance FROM users WHERE id=100") == 0
+
+
+async def test_expired_invoice_still_credited_when_paid_late():
+    await mk()
+    pid = await core.create_payment(100, 199, "yookassa", "plan", 1)
+    await db.run("UPDATE payments SET created_at=? WHERE id=?", db.now() - 2 * 86400, pid)
+    await scheduler.expire_payments()
+    assert await db.val("SELECT status FROM payments WHERE id=?", pid) == "expired"
+    assert await core.apply_paid(pid, "late")
+    assert (await core.sub_state(100))["days_left"] == 30

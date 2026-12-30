@@ -103,7 +103,8 @@ async def expire_payments() -> None:
     rows = await db.all("SELECT id, user_id, promo FROM payments WHERE status='pending' AND created_at<?", db.now() - 86400)
     for p in rows:
         db_ = await db.conn()
-        cur = await db_.execute("UPDATE payments SET status='failed' WHERE id=? AND status='pending'", (p["id"],))
+        # 'expired', а не 'failed': если касса всё же подтвердит оплату позже, apply_paid её зачислит
+        cur = await db_.execute("UPDATE payments SET status='expired' WHERE id=? AND status='pending'", (p["id"],))
         await db_.commit()
         if cur.rowcount == 1 and p["promo"]:
             await core.release_promo(p["promo"], p["user_id"])
