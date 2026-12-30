@@ -242,6 +242,9 @@ async def license_free(request: Request):
     """Выдать бесплатный ключ по подписанному initData любого пользователя основного демо-бота."""
     if not license.SERVER:
         raise HTTPException(404)
+    ip = request.client.host if request.client else "?"
+    if await cache.hit(f"free:{ip}", 60, 10):
+        raise HTTPException(429, "Слишком часто")
     u = tg.check_init_data(request.headers.get("x-init-data", ""))
     if not u:
         raise HTTPException(401)
@@ -256,6 +259,9 @@ async def dist(name: str, request: Request):
         raise HTTPException(404)
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", name) or ".." in name:
         raise HTTPException(400)
+    ip = request.client.host if request.client else "?"
+    if await cache.hit(f"dist:{ip}", 60, 30):
+        raise HTTPException(429, "Слишком часто")
     key = request.headers.get("x-license-key", "").strip().upper()
     if not await license.key_can_download(key):
         raise HTTPException(403, "Нужен действующий ключ FAQ VPN")

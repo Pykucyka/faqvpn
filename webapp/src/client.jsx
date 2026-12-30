@@ -335,19 +335,21 @@ function Connect({ me, qr }) {
         <div class="step"><div>
           <b>Добавь подписку</b>
           {conf.deeplink ? (
-            <button class="btn primary big" onClick={() => openLink(conf.deeplink.replace("{url}", encodeURIComponent(link)))}>Добавить в {app.name}</button>
+            <><button class="btn primary big" onClick={() => openLink(conf.deeplink.replace("{url}", encodeURIComponent(link)))}>Добавить в {app.name}</button>
+              <p class="fine">{app.name} откроется сам и добавит подписку. Не открылся — скопируй ссылку вручную:</p></>
           ) : (
-            <button class="btn primary big" onClick={() => copy(link, "Ссылка скопирована — вставь её в приложение")}>Скопировать ссылку</button>
+            <><button class="btn primary big" onClick={() => copy(link, "Ссылка скопирована — вставь её в приложение")}>Скопировать ссылку</button>
+              <p class="fine">Открой приложение, нажми «+» или «Добавить из буфера» и вставь ссылку.</p></>
           )}
           <div class="row2 mt">
             <button class="btn ghost small" onClick={() => copy(link)}><Icon name="copy" cls="" size={18} />Ссылка</button>
             <button class="btn ghost small" onClick={() => setShowQr(!showQr)}><Icon name="qr" cls="" size={18} />{showQr ? "Скрыть QR" : "QR-код"}</button>
           </div>
-          {showQr && <><div class="qr" dangerouslySetInnerHTML={{ __html: qrSvg }} /><p class="fine" style="text-align:center">Отсканируй с другого устройства</p></>}
+          {showQr && <><div class="qr" dangerouslySetInnerHTML={{ __html: qrSvg }} /><p class="fine" style="text-align:center">Отсканируй камерой с другого устройства</p></>}
         </div></div>
         <div class="step"><div>
           <b>Включи VPN</b>
-          <p class="muted">Открой {app?.name || "приложение"} и нажми большую кнопку подключения. Если что-то не так — «Не работает VPN» на главной.</p>
+          <p class="muted">Открой {app?.name || "приложение"} и нажми большую кнопку подключения. Готово — интернет без ограничений 🎉</p>
         </div></div>
       </div>
     </>

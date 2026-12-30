@@ -3,12 +3,11 @@ import html
 import logging
 import re
 
-from . import __version__, community, config, core, db, render, settings, tg, updates
+from . import __version__, cache, community, config, core, db, render, settings, tg, updates
 
 log = logging.getLogger("bot")
 
-COMMANDS = [{"command": "start", "description": "Главное меню"},
-            {"command": "help", "description": "Помощь"}]
+COMMANDS = [{"command": "start", "description": "Открыть VPN"}]
 ADMIN_HELP = (
     "<b>Быстрые команды</b>\n"
     "/admin — открыть админку\n"
@@ -33,7 +32,21 @@ async def setup() -> None:
                                                         "web_app": {"url": config.PUBLIC_URL + "/?open=home"}})
 
 
+def _uid(update: dict) -> int:
+    for k in ("message", "callback_query", "pre_checkout_query"):
+        if k in update:
+            return (update[k].get("from") or {}).get("id", 0)
+    return 0
+
+
 async def handle(update: dict) -> None:
+    # Защита от флуда: не больше 25 действий за 10 секунд на пользователя
+    uid = _uid(update)
+    if uid and await cache.hit(f"flood:{uid}", 10, 25):
+        if "callback_query" in update:
+            await tg.safe("answerCallbackQuery", callback_query_id=update["callback_query"]["id"],
+                          text="Слишком часто, подожди секунду", show_alert=False)
+        return
     try:
         if "message" in update:
             await on_message(update["message"])
