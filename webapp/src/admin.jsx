@@ -325,11 +325,27 @@ function Payments() {
 }
 
 /* ---------- ещё ---------- */
-const MORE = [["sources", "Источники и ссылки", "hash", "UTM-метки, откуда клиенты, конверсия"], ["integrations", "Интеграции", "bolt", "Вебхук событий для CRM и автоматизаций"], ["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"], ["system", "Система и обновления", "star", "Версия, обновление в один тап, бэкапы"], ["look", "Внешний вид", "palette", "Тема кабинета, логотип, разделы"], ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
-  ["bc", "Рассылки", "megaphone", "Сообщения по сегментам"], ["texts", "Тексты бота", "type", "Уведомления и ответы"],
-  ["settings", "Настройки", "cog", "Пробник, партнёрка, поддержка, документы"], ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
+// Разделы «Ещё», сгруппированные по смыслу
+const MORE_GROUPS = [
+  ["Рост и продажи", [
+    ["sources", "Источники и ссылки", "hash", "UTM-метки, откуда клиенты, конверсия"],
+    ["bc", "Рассылки", "megaphone", "Сообщения клиентам по сегментам"],
+    ["integrations", "Интеграции", "bolt", "Вебхук событий для CRM и автоматизаций"],
+  ]],
+  ["Бот и кабинет", [
+    ["look", "Внешний вид", "palette", "Тема, логотип, цвет, разделы"],
+    ["texts", "Тексты бота", "type", "Уведомления и ответы"],
+    ["settings", "Настройки", "cog", "Пробник, партнёрка, напоминания, документы"],
+    ["site", "Сайт", "globe", "Лендинг на своём домене в два клика"],
+  ]],
+  ["Инфраструктура", [
+    ["panels", "Панели", "server", "Remnawave, 3x-ui, Marzban"],
+    ["system", "Система и обновления", "up", "Версия, обновление в один тап, бэкапы"],
+    ["license", "Лицензия", "ticket", "Тариф, лимит клиентов, ключ"],
+  ]],
 ];
-const MORE_SERVER = [["community", "Сообщество", "hash", "Топики, правила, новости — только у нас"]];
+const MORE_PROJECT = [["community", "Сообщество", "chat", "Топики, правила, новости — только у нас"],
+  ["sales", "Продажа лицензий", "cart", "Ключи, выручка, выдача и отзыв"]];
 
 function More({ ro, onTheme }) {
   const [open, setOpen] = useState("");
@@ -338,8 +354,12 @@ function More({ ro, onTheme }) {
   return (
     <>
       <h1 class="h1">Ещё</h1>
-      <div class="group">{[...MORE, ...(server ? MORE_SERVER : [])].map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}
-        {server && <Item icon="cart" title="Продажа лицензий" sub="Ключи, выручка, выдача и отзыв" onClick={() => setOpen("sales")} />}</div>
+      {MORE_GROUPS.map(([title, items]) => (
+        <div key={title}><div class="group-t">{title}</div>
+          <div class="group">{items.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}</div></div>
+      ))}
+      {server && <div><div class="group-t">Проект FAQ VPN</div>
+        <div class="group">{MORE_PROJECT.map(([k, t, ic, sub]) => <Item key={k} icon={ic} title={t} sub={sub} onClick={() => setOpen(k)} />)}</div></div>}
       <Sheet open={!!open} onClose={() => setOpen("")}>
         {open === "system" && <System ro={ro} />}
         {open === "sources" && <Sources ro={ro} />}
