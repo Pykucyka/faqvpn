@@ -1,6 +1,5 @@
 /* FAQ VPN — PLUSH / SOFT-CRAFT TACTILE. Тёплый эспрессо, матовый мох, сжатый гротеск, дозированный ворс. */
 @import "@fontsource-variable/manrope";
-@import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource/pixelify-sans/cyrillic.css";
 @import "@fontsource/pixelify-sans/latin.css";
@@ -21,9 +20,9 @@
   --bevel: none;
   --hard: 0 1px 2px rgba(20,24,28,.05), 0 14px 30px -20px rgba(20,24,28,.22);
   --r: 14px; --r-sm: 10px;
-  --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.4,.5,1); --soft: cubic-bezier(.22,1,.36,1);
+  --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.33,1,.68,1); --soft: cubic-bezier(.22,1,.36,1);
   --font: "Manrope Variable", system-ui, sans-serif;
-  --display: "Space Grotesk Variable", "Manrope Variable", system-ui, sans-serif;
+  --display: "Manrope Variable", system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Плюшевая тень: мягкая глубина + нижний бортик + внутренний блик */
   --plush: 0 1px 1px rgba(0,0,0,.3), 0 14px 30px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(242,236,225,.05);
@@ -48,8 +47,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); }
 body { font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; min-height: 100vh;
-  background-image: linear-gradient(rgba(244,236,216,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(244,236,216,.03) 1px, transparent 1px), radial-gradient(130% 90% at 50% -10%, #2d2358 0, var(--bg) 60%); background-size: 40px 40px, 40px 40px, cover; }
-:root.light body { background-image: linear-gradient(rgba(40,28,70,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(40,28,70,.04) 1px, transparent 1px), radial-gradient(130% 90% at 50% -10%, #fff6e2 0, var(--bg) 60%); background-size: 40px 40px, 40px 40px, cover; }
+  background-image: none; }
+
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
@@ -276,8 +275,8 @@ textarea.input { resize: vertical; min-height: 110px; line-height: 1.5; }
 .log { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; background: var(--card); border-radius: var(--r-sm); padding: 12px; max-height: 260px; overflow: auto; color: var(--text-2); }
 .progress { height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; margin-top: 8px; }
 .progress i { display: block; height: 100%; background: var(--accent); }
-.progress.indet i { width: 40%; animation: indet 1.2s ease-in-out infinite; }
-@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.progress.indet i { width: 100%; animation: pulsebar 1.4s ease-in-out infinite; }
+@keyframes pulsebar { 50% { opacity: .4; } }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
 .kv span { color: var(--text-2); }
 .update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin: 12px 0 0; border-radius: var(--r); background: var(--card); border: 2px solid var(--accent); }
@@ -445,9 +444,8 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 .btn.primary:active { transform: scale(.98); }
 
 /* крупное число дней — с мягким градиентом акцента */
-.sub-days b { background: linear-gradient(180deg, var(--text) 0%, color-mix(in srgb, var(--text) 62%, var(--accent)) 115%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-:root.light .sub-days b { -webkit-text-fill-color: var(--text); background: none; }
+/* (убран градиентный текст) */
+
 
 /* приветствие крупнее и воздушнее */
 .hello { margin-bottom: 4px; }
@@ -499,8 +497,7 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 .live { flex: 1 0 auto; min-width: 84px; background: var(--card); border-radius: var(--r-sm); padding: 14px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; display: grid; gap: 2px; }
 .live small { font-size: 12px; font-weight: 500; color: var(--text-2); }
 .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: middle;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); animation: beat 1.8s ease-out infinite; }
-@keyframes beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } }
+}
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mcard { background: var(--card); border-radius: var(--r-sm); padding: 14px 16px; display: grid; gap: 1px; }
@@ -596,7 +593,7 @@ video::-internal-media-controls-overlay-cast-button { display: none; }
 .qr { width: 240px; margin: 16px auto 0; padding: 16px; border-radius: 20px; }
 
 /* ===================== ПЛЮШЕВЫЙ СЛОЙ (0.15): мягко, тактильно, с переходами ===================== */
-:root { --spring: cubic-bezier(.34, 1.4, .5, 1); --soft: cubic-bezier(.22, 1, .36, 1); }
+:root { --spring: cubic-bezier(.33,1,.68,1); --soft: cubic-bezier(.22, 1, .36, 1); }
 
 /* Мягкие карточки: тёплая тень + лёгкий внутренний блик сверху */
 .card, .rev-hero, .banner, .tile, .kpi, .mcard, .live, .group, .plan, .method, .version-card, .stats3 .card {
@@ -1055,3 +1052,12 @@ body { background-image: none !important; background: var(--bg); }
 /* Приветствие — читаемый серый на светлом */
 .hello .tx small, .prof-head .tx small { color: var(--ink-2) !important; }
 .hello .tx b, .prof-head .tx b { color: var(--ink); }
+
+/* ===================== impeccable craft-floor fixes (0.23) ===================== */
+/* Купон без боковой полоски (craft-floor запрещает bar-down-one-side): полный тон + иконка-бейдж */
+.ticket-stub { display: none !important; }
+.ticket { gap: 14px; }
+.ticket::before { content: "%"; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 14px;
+  background: #e9c75a; color: #4a3608; font-family: var(--font); font-weight: 800; font-size: 20px; }
+/* Никаких зеро-оффсет цветных свечений */
+.live-dot { box-shadow: none !important; animation: none !important; }

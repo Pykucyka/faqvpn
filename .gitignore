@@ -16,3 +16,4 @@ brand/*.png
 .faqvpn-mode
 .venv/
 /dist/
+.impeccable/
